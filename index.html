@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AI 冒泡排序训练营 - 算法模拟器</title>
+    <style>
+        :root {
+            --primary: #667eea; --secondary: #764ba2; --success: #38ef7d; --danger: #f5576c;
+            --gold: #ffd700; --glass: rgba(255,255,255,0.92);
+            --sorted-bg: rgba(56,239,125,0.12); --unsorted-bg: rgba(102,126,234,0.08);
+            --compare-highlight: #ffd700; --pointer-i: #ff6b6b; --pointer-j: #4ecdc4;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            overflow: hidden; height: 100vh; width: 100vw; touch-action: none; color: #333;
+        }
+        #bgCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #confettiCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2999; pointer-events: none; }
+        .slider-container { display: flex; width: 400vw; height: 100vh; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); position: relative; z-index: 10; }
+        .page { width: 100vw; height: 100vh; padding: 12px; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+        .nav-dots { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; z-index: 1000; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); transition: all 0.3s; cursor: pointer; border: 2px solid transparent; }
+        .dot.active { background: white; width: 28px; border-radius: 4px; box-shadow: 0 0 10px white; }
+        .dot.locked { opacity: 0.2; cursor: not-allowed; }
+        .card { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 24px; padding: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2), inset 0 0 0 1px rgba(255,255,255,0.3); flex: 1; display: flex; flex-direction: column;
+            overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+        }
+        .page-title { font-size: 20px; font-weight: bold; color: #1a1a2e; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+        .page-title .icon { font-size: 24px; }
+        .intro-text { text-align: center; color: #666; font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
+        .progress-bar { width: 100%; height: 6px; background: rgba(0,0,0,0.08); border-radius: 3px; margin-bottom: 12px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 3px; transition: width 0.4s; width: 0%; box-shadow: 0 0 10px var(--primary); }
+        .question-card { background: rgba(255,255,255,0.7); border-radius: 16px; padding: 20px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.5); }
+        .question-number { font-size: 11px; color: var(--primary); font-weight: bold; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; }
+        .question-dim { font-size: 10px; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; padding: 2px 8px; border-radius: 10px; }
+        .question-text { font-size: 15px; color: #222; line-height: 1.5; margin-bottom: 16px; font-weight: 500; }
+        .options { display: flex; flex-direction: column; gap: 8px; }
+        .option { padding: 14px 16px; background: rgba(255,255,255,0.9); border: 2px solid transparent; border-radius: 12px; cursor: pointer;
+            transition: all 0.2s; font-size: 14px; color: #444; font-weight: 500;
+        }
+        .option:hover { border-color: var(--primary); transform: translateX(4px); box-shadow: 0 4px 12px rgba(102,126,234,0.15); }
+        .option.selected { border-color: var(--primary); background: linear-gradient(135deg, #667eea, #764ba2); color: white; box-shadow: 0 0 15px rgba(102,126,234,0.4); }
+        .option.correct { border-color: var(--success); background: linear-gradient(135deg, #11998e, #38ef7d); color: white; box-shadow: 0 0 15px rgba(56,239,125,0.4); }
+        .option.wrong { border-color: var(--danger); background: linear-gradient(135deg, #f093fb, #f5576c); color: white; box-shadow: 0 0 15px rgba(245,87,108,0.4); animation: shake 0.4s ease; }
+        .diagnosis-result { text-align: center; padding: 10px; animation: fadeIn 0.6s ease; overflow-y: auto; }
+        .level-badge { width: 90px; height: 90px; border-radius: 50%; margin: 10px auto 16px; display: flex; align-items: center; justify-content: center;
+            font-size: 32px; font-weight: bold; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.2); animation: popIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        .level-badge.beginner { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .level-badge.intermediate { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+        .level-badge.advanced { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+        .weak-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+        .weak-tag { padding: 6px 14px; background: linear-gradient(135deg, #ffebee, #fce4ec); color: #c62828; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid #ef9a9a; }
+        .skip-tag { padding: 6px 14px; background: linear-gradient(135deg, #fff8e1, #ffecb3); color: #f57f17; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid #ffe082; }
+
+        /* 训练页 */
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 0 4px; flex-shrink: 0; }
+        .game-stats { display: flex; gap: 16px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 20px; font-weight: bold; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-label { font-size: 10px; color: #888; margin-top: 2px; font-weight: 600; }
+        .level-progress { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 4px; flex-shrink: 0; }
+        .level-progress-bar { flex: 1; height: 8px; background: rgba(0,0,0,0.08); border-radius: 4px; overflow: hidden; }
+        .level-progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 4px; transition: width 0.5s ease; box-shadow: 0 0 10px rgba(102,126,234,0.3); }
+        .level-progress-text { font-size: 13px; color: #666; font-weight: 600; white-space: nowrap; }
+
+        .algo-visual { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+        .visual-grid { display: flex; gap: 16px; flex: 1; min-height: 0; }
+        .visual-left, .visual-right { min-height: 0; }
+        .visual-left { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+        .visual-right { width: 340px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+        .visual-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(255,255,255,0.6); border-radius: 12px; font-size: 12px; color: #555; font-weight: 600; flex-wrap: wrap; gap: 6px; }
+        .zone-legend { display: flex; gap: 12px; align-items: center; }
+        .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #666; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+        .legend-dot.sorted { background: var(--success); }
+        .legend-dot.unsorted { background: var(--primary); }
+        .legend-dot.comparing { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+
+        .array-container { position: relative; padding: 18px 14px 18px; border-radius: 20px;
+            background: linear-gradient(180deg, var(--unsorted-bg) 0%, var(--sorted-bg) 100%);
+            border: 2px solid rgba(102,126,234,0.15); transition: all 0.5s ease;
+            min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+        }
+        .array-wrapper { display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 10px; position: relative; padding: 0 10px 10px; min-height: 100%; width: 100%; }
+
+        .array-item { width: 80px; min-height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 17px; color: white; background: linear-gradient(135deg, var(--primary), var(--secondary));
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15), inset 0 0 10px rgba(255,255,255,0.2); position: relative;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); flex-shrink: 0; border: 3px solid transparent; z-index: 5;
+        }
+        .array-item.sorted { background: linear-gradient(135deg, #11998e, #38ef7d); box-shadow: 0 4px 15px rgba(56,239,125,0.3), inset 0 0 10px rgba(255,255,255,0.2); animation: sortedPulse 2s ease infinite; }
+        .array-item.comparing { border-color: var(--gold); background: linear-gradient(135deg, #fa709a, #fee140);
+            box-shadow: 0 0 25px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.2); transform: scale(1.05); z-index: 10;
+        }
+        .array-item.will-swap { border-color: var(--danger); background: linear-gradient(135deg, #f093fb, #f5576c); animation: shake 0.5s ease; }
+        .array-item .index-label { position: absolute; left: -38px; top: 50%; transform: translateY(-50%); font-size: 10px; color: #888;
+            font-weight: 700; background: rgba(255,255,255,0.9); padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+        }
+
+        .pointer { position: absolute; left: -72px; top: 50%; font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px;
+            color: white; transition: all 0.3s ease; white-space: nowrap; z-index: 15;
+        }
+        .pointer.i { background: var(--pointer-i); box-shadow: 0 2px 8px rgba(255,107,107,0.4); }
+        .pointer.j { background: var(--pointer-j); box-shadow: 0 2px 8px rgba(78,205,196,0.4); }
+        .pointer::after { content: ''; position: absolute; left: 100%; top: 50%; transform: translateY(-50%); width: 0; height: 0;
+            border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor;
+        }
+        .pointer.i::after { border-left-color: var(--pointer-i); }
+        .pointer.j::after { border-left-color: var(--pointer-j); }
+
+        .zone-divider { position: absolute; left: 10px; right: 10px; top: 0; height: 2px;
+            background: repeating-linear-gradient(to right, var(--success) 0px, var(--success) 6px, transparent 6px, transparent 12px);
+            opacity: 0.6; transition: top 0.5s ease; pointer-events: none;
+        }
+        .zone-label { position: absolute; left: 10px; top: 0; transform: translateY(-100%); font-size: 10px;
+            color: var(--success); font-weight: 700; letter-spacing: 1px; white-space: nowrap; opacity: 0.7;
+        }
+
+        .status-bar { background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1)); border: 1px solid rgba(102,126,234,0.2);
+            border-radius: 14px; padding: 10px 14px; font-size: 13px; color: #444; text-align: center; font-weight: 600; line-height: 1.5;
+            min-height: 44px; display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;
+        }
+        .status-bar.hint { background: linear-gradient(135deg, rgba(255,215,0,0.1), rgba(255,215,0,0.05)); border-color: rgba(255,215,0,0.3); color: #b8860b; }
+        .status-bar.error { background: linear-gradient(135deg, rgba(245,87,108,0.1), rgba(245,87,108,0.05)); border-color: rgba(245,87,108,0.3); color: #c62828; }
+        .status-bar.success { background: linear-gradient(135deg, rgba(56,239,125,0.1), rgba(56,239,125,0.05)); border-color: rgba(56,239,125,0.3); color: #2e7d32; }
+
+        .control-panel { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+        .btn-row { display: flex; gap: 8px; justify-content: center; }
+        .btn { padding: 10px 16px; border: none; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+            transition: all 0.3s; outline: none; font-family: inherit; flex: 1; position: relative; overflow: hidden;
+        }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+        .btn:active:not(:disabled) { transform: scale(0.96); }
+        .btn-compare { background: linear-gradient(135deg, #667eea, #764ba2); color: white; box-shadow: 0 4px 15px rgba(102,126,234,0.4); font-size: 14px; padding: 12px 20px; flex: 2; }
+        .btn-swap { background: linear-gradient(135deg, #f093fb, #f5576c); color: white; box-shadow: 0 4px 15px rgba(245,87,108,0.4); }
+        .btn-next { background: linear-gradient(135deg, #11998e, #38ef7d); color: white; box-shadow: 0 4px 15px rgba(56,239,125,0.4); }
+        .btn-hint { background: linear-gradient(135deg, #fff3e0, #ffe0b2); color: #e65100; border: 2px solid #ffb74d; }
+        .btn-reset { background: #e0e0e0; color: #555; }
+        .btn-skip { background: linear-gradient(135deg, #fce4ec, #f8bbd0); color: #c2185b; border: 2px solid #f48fb1; }
+        .btn-glow { animation: btnGlow 1.5s ease infinite; }
+        @keyframes btnGlow { 0%, 100% { box-shadow: 0 4px 15px rgba(102,126,234,0.4); } 50% { box-shadow: 0 4px 25px rgba(102,126,234,0.7), 0 0 15px rgba(102,126,234,0.3); } }
+
+        .log-panel { background: rgba(0,0,0,0.04); border-radius: 16px; padding: 10px; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .log-header { font-size: 12px; font-weight: 700; color: #666; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+        .log-count { font-size: 11px; color: #999; background: rgba(255,255,255,0.8); padding: 2px 8px; border-radius: 10px; }
+        .log-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 5px; padding-right: 4px; }
+        .log-list::-webkit-scrollbar { width: 4px; }
+        .log-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 2px; }
+        .log-item { padding: 7px 10px; border-radius: 10px; font-size: 12px; line-height: 1.5; animation: slideInRight 0.3s ease; border-left: 3px solid transparent; }
+        .log-item.compare { background: rgba(255,215,0,0.08); border-left-color: var(--gold); color: #8a6d0b; }
+        .log-item.swap { background: rgba(245,87,108,0.08); border-left-color: var(--danger); color: #c62828; }
+        .log-item.noswap { background: rgba(102,126,234,0.08); border-left-color: var(--primary); color: #4a4a8a; }
+        .log-item.pass { background: rgba(56,239,125,0.1); border-left-color: var(--success); color: #2e7d32; font-weight: 700; }
+        .log-item.tip { background: rgba(255,243,224,0.6); border-left-color: #ff9800; color: #e65100; }
+
+        .guide-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; z-index: 200; border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .guide-overlay.active { opacity: 1; pointer-events: all; }
+        .guide-box { background: white; padding: 24px; border-radius: 20px; max-width: 85%; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: popIn 0.4s ease; }
+        .guide-box h4 { color: var(--primary); margin-bottom: 10px; font-size: 17px; }
+        .guide-box p { color: #666; font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
+
+        .feedback-popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); padding: 18px 36px; border-radius: 16px;
+            font-size: 18px; font-weight: bold; color: white; z-index: 3000; transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        .feedback-popup.show { transform: translate(-50%, -50%) scale(1); }
+        .feedback-popup.success { background: linear-gradient(135deg, #11998e, #38ef7d); }
+        .feedback-popup.error { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .feedback-popup.levelup { background: linear-gradient(135deg, #fa709a, #fee140); color: #333; }
+
+        .level-transition { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(15px); z-index: 4000;
+            display: none; align-items: center; justify-content: center; flex-direction: column; opacity: 0; transition: opacity 0.5s;
+        }
+        .level-transition.show { display: flex; opacity: 1; }
+        .level-transition h2 { font-size: 48px; color: var(--gold); text-shadow: 0 0 30px rgba(255,215,0,0.5); margin-bottom: 20px; animation: popIn 0.6s ease; }
+        .level-transition p { font-size: 24px; color: #ccc; animation: slideUp 0.5s ease 0.2s both; }
+
+        .result-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+        .result-card { background: rgba(255,255,255,0.8); padding: 16px; border-radius: 16px; text-align: center; border: 1px solid rgba(255,255,255,0.5); }
+        .result-card .value { font-size: 24px; font-weight: bold; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .result-card .label { font-size: 12px; color: #888; margin-top: 4px; font-weight: 600; }
+        .ai-message { background: linear-gradient(135deg, rgba(102,126,234,0.08), rgba(118,75,162,0.08)); border: 1px solid rgba(102,126,234,0.2);
+            border-radius: 16px; padding: 16px; margin: 16px 0; font-size: 14px; color: #444; line-height: 1.7;
+        }
+
+        @keyframes swapLeft { 0% { transform: translateX(0); } 50% { transform: translateX(var(--swap-dist)) scale(1.1); } 100% { transform: translateX(0); } }
+        @keyframes swapRight { 0% { transform: translateX(0); } 50% { transform: translateX(calc(var(--swap-dist) * -1)) scale(1.1); } 100% { transform: translateX(0); } }
+        @keyframes sortedPulse { 0%, 100% { box-shadow: 0 4px 15px rgba(56,239,125,0.3); } 50% { box-shadow: 0 4px 25px rgba(56,239,125,0.5), 0 0 10px rgba(56,239,125,0.3); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+        @media (max-width: 900px) {
+            .visual-grid { flex-direction: column; }
+            .visual-right { width: 100%; }
+            .array-container { min-height: 260px; }
+        }
+        @media (max-width: 380px) {
+            .array-item { width: 40px; height: 40px; font-size: 14px; border-radius: 10px; }
+            .page-title { font-size: 18px; }
+            .card { padding: 12px; }
+            .btn { padding: 9px 12px; font-size: 12px; }
+            .array-wrapper { gap: 5px; }
+            .array-container { min-height: 110px; padding: 15px 8px 40px; }
+        }
+        @media (min-width: 768px) {
+            .page { padding: 24px 48px; }
+            .array-item { width: 60px; height: 60px; font-size: 20px; }
+            .array-wrapper { gap: 14px; }
+        }
+
+        /* ===== 千人千面亮点展示区 ===== */
+        .feature-showcase {
+            animation: fadeIn 0.8s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 8px;
+        }
+        .feature-header {
+            text-align: center;
+            margin-bottom: 4px;
+        }
+        .feature-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 15px rgba(102,126,234,0.3);
+            animation: popIn 0.6s ease 0.2s both;
+        }
+        .feature-header h3 {
+            font-size: 18px;
+            color: #1a1a2e;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+        .feature-header p {
+            font-size: 13px;
+            color: #888;
+            line-height: 1.5;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+        }
+        .feature-card {
+            background: rgba(255,255,255,0.7);
+            border: 1px solid rgba(102,126,234,0.15);
+            border-radius: 16px;
+            padding: 14px 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+        .feature-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(102,126,234,0.12);
+            border-color: rgba(102,126,234,0.3);
+        }
+        .feature-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+            display: block;
+        }
+        .feature-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+        .feature-desc {
+            font-size: 11px;
+            color: #888;
+            line-height: 1.4;
+        }
+        .start-diagnosis-btn {
+            width: 100%;
+            max-width: 280px;
+            margin-top: 4px;
+            padding: 14px 24px;
+            font-size: 15px;
+            animation: btnGlow 2s ease infinite, slideUp 0.6s ease 0.4s both;
+        }
+
+        /* ===== 报告页美化 ===== */
+        .report-hero {
+            text-align: center;
+            padding: 20px 0 10px;
+            position: relative;
+        }
+        .report-hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 50%; transform: translateX(-50%);
+            width: 80px; height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 2px;
+        }
+        .report-emoji {
+            font-size: 64px;
+            margin-bottom: 10px;
+            display: inline-block;
+            animation: popIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.15));
+        }
+        .report-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #1a1a2e;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #1a1a2e, #4a4a6a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .report-subtitle {
+            color: #888;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        .certificate-border {
+            border: 2px solid rgba(102,126,234,0.2);
+            border-radius: 20px;
+            padding: 20px;
+            margin: 10px 0;
+            background: linear-gradient(135deg, rgba(102,126,234,0.03), rgba(118,75,162,0.03));
+            position: relative;
+            overflow: hidden;
+        }
+        .certificate-border::before,
+        .certificate-border::after {
+            content: '✦';
+            position: absolute;
+            font-size: 20px;
+            color: var(--primary);
+            opacity: 0.3;
+        }
+        .certificate-border::before { top: 8px; left: 12px; }
+        .certificate-border::after { bottom: 8px; right: 12px; transform: rotate(180deg); }
+
+        .result-stats-v2 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 14px 0;
+        }
+        .result-card-v2 {
+            background: rgba(255,255,255,0.85);
+            border-radius: 16px;
+            padding: 14px 8px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.6);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            transition: transform 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .result-card-v2:hover { transform: translateY(-2px); }
+        .result-card-v2 .value {
+            font-size: 22px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+        .result-card-v2 .label {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+            font-weight: 600;
+        }
+        .result-card-v2 .icon {
+            font-size: 18px;
+            margin-bottom: 4px;
+            display: block;
+        }
+        .result-card-v2.highlight {
+            background: linear-gradient(135deg, rgba(102,126,234,0.08), rgba(118,75,162,0.08));
+            border: 1px solid rgba(102,126,234,0.2);
+        }
+
+        .radar-section {
+            margin: 16px 0;
+            padding: 16px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .radar-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #555;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .radar-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .radar-label {
+            width: 70px;
+            font-size: 12px;
+            color: #666;
+            font-weight: 600;
+            text-align: right;
+            flex-shrink: 0;
+        }
+        .radar-bar-wrap {
+            flex: 1;
+            height: 8px;
+            background: rgba(0,0,0,0.06);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+        .radar-bar {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 8px rgba(102,126,234,0.2);
+        }
+        .radar-value {
+            width: 36px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            text-align: left;
+            flex-shrink: 0;
+        }
+
+        .badges-section {
+            margin: 14px 0;
+            text-align: center;
+        }
+        .badges-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        .badges-row {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .badge-item {
+            width: 64px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            opacity: 0.35;
+            filter: grayscale(1);
+            transition: all 0.4s ease;
+        }
+        .badge-item.unlocked {
+            opacity: 1;
+            filter: grayscale(0);
+            transform: scale(1);
+            animation: popIn 0.5s ease;
+        }
+        .badge-item.unlocked:hover { transform: scale(1.1); }
+        .badge-circle {
+            width: 48px; height: 48px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px;
+            background: linear-gradient(135deg, #e0e0e0, #f0f0f0);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            border: 2px solid rgba(255,255,255,0.8);
+        }
+        .badge-item.unlocked .badge-circle.gold {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            box-shadow: 0 4px 15px rgba(255,215,0,0.4);
+        }
+        .badge-item.unlocked .badge-circle.silver {
+            background: linear-gradient(135deg, #c0c0c0, #e8e8e8);
+            box-shadow: 0 4px 15px rgba(192,192,192,0.3);
+        }
+        .badge-item.unlocked .badge-circle.bronze {
+            background: linear-gradient(135deg, #cd7f32, #e6a65d);
+            box-shadow: 0 4px 15px rgba(205,127,50,0.3);
+        }
+        .badge-item.unlocked .badge-circle.special {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+        }
+        .badge-name {
+            font-size: 10px;
+            color: #888;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+        .badge-item.unlocked .badge-name { color: #555; }
+
+        .ai-review-card {
+            background: linear-gradient(135deg, rgba(102,126,234,0.06), rgba(118,75,162,0.06));
+            border: 1px solid rgba(102,126,234,0.15);
+            border-radius: 18px;
+            padding: 18px;
+            margin: 14px 0;
+            position: relative;
+        }
+        .ai-review-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .ai-avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+            box-shadow: 0 4px 10px rgba(102,126,234,0.3);
+            flex-shrink: 0;
+        }
+        .ai-review-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+        .ai-review-role {
+            font-size: 11px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .ai-review-body {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.8;
+        }
+        .ai-review-body strong {
+            color: #1a1a2e;
+        }
+        .ai-review-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .ai-review-tag {
+            padding: 3px 10px;
+            background: rgba(102,126,234,0.1);
+            border-radius: 10px;
+            font-size: 11px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .report-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .report-actions .btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 13px;
+        }
+        .btn-save {
+            background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+            color: #e65100;
+            border: 2px solid #ffb74d;
+        }
+        .btn-share {
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            color: #1565c0;
+            border: 2px solid #64b5f6;
+        }
+
+        /* ===== 多维度诊断结果页 ===== */
+        .dim-radar-section {
+            margin: 16px 0;
+            padding: 16px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .dim-radar-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 14px;
+            text-align: center;
+        }
+        .dim-radar-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .dim-radar-label {
+            width: 90px;
+            font-size: 12px;
+            color: #555;
+            font-weight: 600;
+            text-align: right;
+            flex-shrink: 0;
+        }
+        .dim-radar-bar-wrap {
+            flex: 1;
+            height: 10px;
+            background: rgba(0,0,0,0.06);
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+        }
+        .dim-radar-bar {
+            height: 100%;
+            border-radius: 5px;
+            transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 8px rgba(0,0,0,0.1);
+        }
+        .dim-radar-bar.excellent { background: linear-gradient(90deg, #43e97b, #38f9d7); }
+        .dim-radar-bar.good { background: linear-gradient(90deg, #4facfe, #00f2fe); }
+        .dim-radar-bar.fair { background: linear-gradient(90deg, #fa709a, #fee140); }
+        .dim-radar-bar.weak { background: linear-gradient(90deg, #f093fb, #f5576c); }
+        .dim-radar-value {
+            width: 40px;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: left;
+            flex-shrink: 0;
+        }
+        .dim-radar-value.excellent { color: #2e7d32; }
+        .dim-radar-value.good { color: #0277bd; }
+        .dim-radar-value.fair { color: #f57f17; }
+        .dim-radar-value.weak { color: #c62828; }
+
+        .path-section {
+            margin: 16px 0;
+            padding: 16px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .path-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+        .path-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .path-card {
+            background: rgba(255,255,255,0.9);
+            border: 2px solid transparent;
+            border-radius: 14px;
+            padding: 14px 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .path-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102,126,234,0.12);
+        }
+        .path-card.selected {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, rgba(102,126,234,0.08), rgba(118,75,162,0.08));
+            box-shadow: 0 0 15px rgba(102,126,234,0.2);
+        }
+        .path-card.weak-dim {
+            border-color: rgba(245,87,108,0.3);
+            background: linear-gradient(135deg, rgba(245,87,108,0.05), rgba(245,87,108,0.02));
+        }
+        .path-card.weak-dim.selected {
+            border-color: var(--danger);
+            background: linear-gradient(135deg, rgba(245,87,108,0.1), rgba(245,87,108,0.05));
+        }
+        .path-icon {
+            font-size: 24px;
+            margin-bottom: 6px;
+            display: block;
+        }
+        .path-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+        .path-score {
+            font-size: 11px;
+            color: #888;
+            font-weight: 600;
+        }
+        .path-score.weak { color: var(--danger); }
+        .path-score.good { color: var(--success); }
+        .path-priority {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: linear-gradient(135deg, var(--danger), #f093fb);
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(245,87,108,0.3);
+            animation: popIn 0.4s ease;
+        }
+
+        .history-section {
+            margin: 16px 0;
+            padding: 16px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .history-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #555;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .history-item {
+            background: rgba(255,255,255,0.8);
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .history-date {
+            color: #888;
+            font-weight: 600;
+        }
+        .history-score {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .skip-info {
+            background: linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.03));
+            border: 1px solid rgba(255,215,0,0.2);
+            border-radius: 12px;
+            padding: 12px;
+            margin: 12px 0;
+            font-size: 12px;
+            color: #8a6d0b;
+            line-height: 1.6;
+        }
+
+        .ai-coach-detail {
+            text-align: left;
+            margin: 14px 0;
+        }
+        .coach-suggestion {
+            background: rgba(255,255,255,0.7);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary);
+        }
+        .coach-suggestion.dim-weak {
+            border-left-color: var(--danger);
+            background: linear-gradient(135deg, rgba(245,87,108,0.05), rgba(245,87,108,0.02));
+        }
+        .coach-suggestion.dim-good {
+            border-left-color: var(--success);
+            background: linear-gradient(135deg, rgba(56,239,125,0.05), rgba(56,239,125,0.02));
+        }
+        .coach-suggestion-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .coach-suggestion-text {
+            font-size: 12px;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        @keyframes certShine {
+            0% { background-position: -200% center; }
+            100% { background-position: 200% center; }
+        }
+        .cert-shine {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            background-size: 200% 100%;
+            animation: certShine 3s ease infinite;
+        }
+
+        @media (max-width: 380px) {
+            .feature-grid { grid-template-columns: 1fr; }
+            .result-stats-v2 { grid-template-columns: repeat(2, 1fr); }
+            .result-card-v2 .value { font-size: 18px; }
+            .path-grid { grid-template-columns: 1fr; }
+            .dim-radar-label { width: 70px; font-size: 11px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bgCanvas"></canvas>
+    <canvas id="confettiCanvas"></canvas>
+    <div class="level-transition" id="levelTransition">
+        <h2 id="transitionTitle">第 2 关</h2>
+        <p id="transitionDesc">难度升级，继续挑战！</p>
+    </div>
+    <div class="feedback-popup" id="feedbackPopup"></div>
+    <div class="slider-container" id="slider">
+        <!-- 第0页：诊断 -->
+        <div class="page" id="page0">
+            <div class="card">
+                <div class="page-title"><span class="icon">🧠</span><span>AI 学习诊断</span></div>
+                <div class="quiz-container" id="quizContainer" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+                    <div class="feature-showcase" id="featureShowcase">
+                        <div class="feature-header">
+                            <div class="feature-badge">✨ 千人千面 · 自适应学习</div>
+                            <h3>不是千篇一律的题库<br>而是为你量身定制的成长路径</h3>
+                            <p>AI 实时分析你的每一步操作，动态调整训练难度与引导策略</p>
+                        </div>
+                        <div class="feature-grid">
+                            <div class="feature-card">
+                                <span class="feature-icon">🧠</span>
+                                <div class="feature-title">智能诊断</div>
+                                <div class="feature-desc">15道精准测试，5大维度深度剖析，AI 瞬间定位你的知识盲区</div>
+                            </div>
+                            <div class="feature-card">
+                                <span class="feature-icon">🎯</span>
+                                <div class="feature-title">动态难度</div>
+                                <div class="feature-desc">基于多维度得分组合配置，千人千面，精准匹配</div>
+                            </div>
+                            <div class="feature-card">
+                                <span class="feature-icon">⚡</span>
+                                <div class="feature-title">实时纠错</div>
+                                <div class="feature-desc">每一步操作即时反馈，错误即学习，绝不蒙混过关</div>
+                            </div>
+                            <div class="feature-card">
+                                <span class="feature-icon">🏆</span>
+                                <div class="feature-title">游戏闯关</div>
+                                <div class="feature-desc">6大关卡循序渐进，薄弱维度优先突破，让算法学习上瘾</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; width:100%; max-width:400px; justify-content:center;">
+                            <button class="btn btn-compare start-diagnosis-btn" onclick="startDiagnosis()">🚀 开始 AI 诊断</button>
+                        </div>
+                        <button class="btn btn-hint" onclick="loadHistory()" style="margin-top:8px; max-width:200px;">📜 查看历史报告</button>
+                    </div>
+                    <div id="quizInner" style="display:none; flex:1; flex-direction:column; justify-content:center;">
+                        <p class="intro-text">完成以下15道测试（5大维度），AI 将深度分析你的排序算法掌握程度，为你匹配最适合的训练路径。</p>
+                        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
+                            <span style="font-size:11px; color:#888; font-weight:600;" id="dimIndicator">维度 1/5：排序逻辑</span>
+                            <span style="font-size:11px; color:#888; font-weight:600;" id="skipIndicator">已跳过 0 题</span>
+                        </div>
+                        <div id="quizContent"></div>
+                    </div>
+                </div>
+                <!-- 多维度诊断结果 -->
+                <div class="diagnosis-result" id="diagnosisResult" style="display:none;">
+                    <div class="report-hero" style="padding:10px 0;">
+                        <div class="report-emoji" id="diagEmoji">🎯</div>
+                        <div class="report-title" id="diagTitle" style="font-size:20px;">AI 诊断完成</div>
+                        <div class="report-subtitle" id="diagSubtitle">基于5大维度15题的深度分析</div>
+                    </div>
+
+                    <div class="dim-radar-section">
+                        <div class="dim-radar-title">📊 五维能力掌握度</div>
+                        <div id="dimRadarContainer"></div>
+                    </div>
+
+                    <div class="skip-info" id="skipInfoBox" style="display:none;">
+                        <strong>⏭ 跳过说明：</strong>你跳过了 <span id="skipCount">0</span> 道题。跳过题目不计入得分，但会影响诊断完整度。建议后续补做跳过题目以获得更精准的训练配置。
+                    </div>
+
+                    <div class="path-section">
+                        <div class="path-title">🗺️ 个性化学习路径</div>
+                        <p style="font-size:12px; color:#888; margin-bottom:12px; text-align:center;">AI 已根据你的五维诊断结果生成训练配置。点击选择你希望<strong>重点突破</strong>的维度：</p>
+                        <div class="path-grid" id="pathGrid"></div>
+                        <button class="btn btn-compare" onclick="confirmPathAndGo()" style="width:100%; margin-top:4px;">确认路径，开始训练 →</button>
+                    </div>
+
+                    <div class="ai-review-card">
+                        <div class="ai-review-header">
+                            <div class="ai-avatar">🤖</div>
+                            <div>
+                                <div class="ai-review-name">AI 教练</div>
+                                <div class="ai-review-role">多维度学习顾问</div>
+                            </div>
+                        </div>
+                        <div class="ai-review-body" id="diagAiMessage">
+                            正在分析你的多维度表现...
+                        </div>
+                        <div id="coachSuggestions"></div>
+                        <div class="ai-review-tags" id="diagAiTags"></div>
+                    </div>
+
+                    <div class="history-section" id="historySection" style="display:none;">
+                        <div class="history-title">
+                            <span>📜 历史诊断记录</span>
+                            <span style="font-size:11px; color:#888; cursor:pointer;" onclick="clearHistory()">清空</span>
+                        </div>
+                        <div class="history-list" id="historyList"></div>
+                    </div>
+
+                    <div style="display:flex; gap:10px; margin-top:12px;">
+                        <button class="btn btn-reset" onclick="resetDiagnosis()" style="flex:1;">📝 重新诊断</button>
+                        <button class="btn btn-save" onclick="saveDiagnosisToFile()" style="flex:1;">💾 保存诊断</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第1页：训练 -->
+        <div class="page" id="page1">
+            <div class="card">
+                <div class="page-title"><span class="icon">🫧</span><span>冒泡排序模拟器</span></div>
+                <div class="game-header">
+                    <div class="game-stats">
+                        <div class="stat"><div class="stat-value" id="scoreValue">0</div><div class="stat-label">得分</div></div>
+                        <div class="stat"><div class="stat-value" id="streakValue">0</div><div class="stat-label">连击</div></div>
+                        <div class="stat"><div class="stat-value" id="roundValue">1</div><div class="stat-label">关卡</div></div>
+                    </div>
+                    <div class="level-progress-text" id="diffIndicator" style="font-size:13px; color:#666; font-weight:700;">第 1 关</div>
+                </div>
+                <div class="level-progress">
+                    <div class="level-progress-bar"><div class="level-progress-fill" id="levelProgressFill" style="width: 16%"></div></div>
+                    <div class="level-progress-text" id="levelProgressText">1 / 6</div>
+                </div>
+                <div class="algo-visual" id="algoVisual">
+                    <div class="visual-grid">
+                        <div class="visual-left">
+                            <div class="visual-header">
+                                <span>🎯 目标：将数组从小到大排序</span>
+                                <div class="zone-legend">
+                                    <div class="legend-item"><div class="legend-dot unsorted"></div>未排序</div>
+                                    <div class="legend-item"><div class="legend-dot comparing"></div>比较中</div>
+                                    <div class="legend-item"><div class="legend-dot sorted"></div>已排序</div>
+                                </div>
+                            </div>
+                            <div class="array-container" id="arrayContainer">
+                                <div class="zone-divider" id="zoneDivider" style="display:none;"></div>
+                                <div class="zone-label" id="zoneLabel" style="display:none;">已排序</div>
+                                <div class="array-wrapper" id="arrayWrapper"></div>
+                            </div>
+                            <div class="status-bar" id="statusBar">点击「比较」按钮，开始模拟冒泡排序的第一轮比较</div>
+                        </div>
+                        <div class="visual-right">
+                            <div class="control-panel">
+                                <div class="btn-row">
+                                    <button class="btn btn-compare btn-glow" id="btnCompare" onclick="trainer.compare()">🔍 比较 A[j] 与 A[j+1]</button>
+                                </div>
+                                <div class="btn-row">
+                                    <button class="btn btn-swap" id="btnSwap" onclick="trainer.swap()" disabled>🔄 交换它们</button>
+                                    <button class="btn btn-next" id="btnNext" onclick="trainer.nextStep()" disabled>⏭ 继续下一步</button>
+                                </div>
+                                <div class="btn-row">
+                                    <button class="btn btn-hint" onclick="trainer.useHint()" id="hintBtn">💡 提示 (<span id="hintCount">3</span>)</button>
+                                    <button class="btn btn-reset" onclick="trainer.resetRound()">🔄 重置</button>
+                                    <button class="btn btn-skip" onclick="trainer.skipRound()">⏭ 跳过</button>
+                                </div>
+                            </div>
+                            <div class="log-panel">
+                                <div class="log-header"><span>📋 操作日志</span><span class="log-count" id="logCount">0 步</span></div>
+                                <div class="log-list" id="logList"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="guide-overlay" id="guideOverlay">
+                    <div class="guide-box">
+                        <h4>💡 操作指南</h4>
+                        <p>你需要<strong>手动模拟</strong>冒泡排序的完整流程：<br><br>
+                        1️⃣ 点击「比较」查看相邻两个数<br>
+                        2️⃣ 根据比较结果，选择「交换它们」或「继续下一步」<br>
+                        3️⃣ 练习你的判断力，系统会告诉你是否正确<br>
+                        4️⃣ 重复直到最大的数"沉"到末尾<br>
+                        5️⃣ 继续下一轮，直到全部有序</p>
+                        <button class="btn btn-compare" onclick="closeGuide()">知道了</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第2页：报告 -->
+        <div class="page" id="page2">
+            <div class="card" style="overflow-y:auto;">
+                <div class="page-title"><span class="icon">📊</span><span>AI 训练报告</span></div>
+
+                <div class="certificate-border">
+                    <div class="report-hero">
+                        <div class="report-emoji" id="reportEmoji">🎉</div>
+                        <div class="report-title" id="reportTitle">六关通关！</div>
+                        <div class="report-subtitle" id="reportSubtitle">AI 已为你生成个性化学习建议</div>
+                    </div>
+
+                    <div class="result-stats-v2">
+                        <div class="result-card-v2 highlight">
+                            <span class="icon">🏆</span>
+                            <div class="value" id="finalScore">0</div>
+                            <div class="label">总得分</div>
+                        </div>
+                        <div class="result-card-v2">
+                            <span class="icon">🎯</span>
+                            <div class="value" id="finalAccuracy">0%</div>
+                            <div class="label">正确率</div>
+                        </div>
+                        <div class="result-card-v2 highlight">
+                            <span class="icon">⭐</span>
+                            <div class="value" id="finalLevel">-</div>
+                            <div class="label">最终评级</div>
+                        </div>
+                        <div class="result-card-v2">
+                            <span class="icon">🎮</span>
+                            <div class="value" id="finalRounds">6</div>
+                            <div class="label">完成关卡</div>
+                        </div>
+                        <div class="result-card-v2">
+                            <span class="icon">🔥</span>
+                            <div class="value" id="finalStreak">0</div>
+                            <div class="label">最佳连击</div>
+                        </div>
+                        <div class="result-card-v2">
+                            <span class="icon">💡</span>
+                            <div class="value" id="finalHints">0</div>
+                            <div class="label">提示使用</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="radar-section">
+                    <div class="radar-title">📈 能力掌握度分析</div>
+                    <div class="radar-item">
+                        <div class="radar-label">排序逻辑</div>
+                        <div class="radar-bar-wrap"><div class="radar-bar" id="radar1" style="width:0%"></div></div>
+                        <div class="radar-value" id="radarVal1">0%</div>
+                    </div>
+                    <div class="radar-item">
+                        <div class="radar-label">指针操作</div>
+                        <div class="radar-bar-wrap"><div class="radar-bar" id="radar2" style="width:0%"></div></div>
+                        <div class="radar-value" id="radarVal2">0%</div>
+                    </div>
+                    <div class="radar-item">
+                        <div class="radar-label">交换判断</div>
+                        <div class="radar-bar-wrap"><div class="radar-bar" id="radar3" style="width:0%"></div></div>
+                        <div class="radar-value" id="radarVal3">0%</div>
+                    </div>
+                    <div class="radar-item">
+                        <div class="radar-label">优化意识</div>
+                        <div class="radar-bar-wrap"><div class="radar-bar" id="radar4" style="width:0%"></div></div>
+                        <div class="radar-value" id="radarVal4">0%</div>
+                    </div>
+                    <div class="radar-item">
+                        <div class="radar-label">熟练度</div>
+                        <div class="radar-bar-wrap"><div class="radar-bar" id="radar5" style="width:0%"></div></div>
+                        <div class="radar-value" id="radarVal5">0%</div>
+                    </div>
+                </div>
+
+                <div class="badges-section">
+                    <div class="badges-title">🏅 成就徽章</div>
+                    <div class="badges-row" id="badgesRow">
+                        <div class="badge-item" id="badge1">
+                            <div class="badge-circle bronze">🥉</div>
+                            <div class="badge-name">初出茅庐</div>
+                        </div>
+                        <div class="badge-item" id="badge2">
+                            <div class="badge-circle silver">🥈</div>
+                            <div class="badge-name">渐入佳境</div>
+                        </div>
+                        <div class="badge-item" id="badge3">
+                            <div class="badge-circle gold">🥇</div>
+                            <div class="badge-name">算法达人</div>
+                        </div>
+                        <div class="badge-item" id="badge4">
+                            <div class="badge-circle special">👑</div>
+                            <div class="badge-name">排序大师</div>
+                        </div>
+                        <div class="badge-item" id="badge5">
+                            <div class="badge-circle special">💎</div>
+                            <div class="badge-name">完美通关</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ai-review-card">
+                    <div class="ai-review-header">
+                        <div class="ai-avatar">🤖</div>
+                        <div>
+                            <div class="ai-review-name">AI 教练</div>
+                            <div class="ai-review-role">个性化学习顾问</div>
+                        </div>
+                    </div>
+                    <div class="ai-review-body" id="finalAiMessage">
+                        <strong>正在分析你的表现...</strong><br>
+                        基于你在六关训练中的操作数据，AI 正在生成个性化学习建议。
+                    </div>
+                    <div class="ai-review-tags" id="aiReviewTags"></div>
+                </div>
+
+                <div class="report-actions">
+                    <button class="btn btn-reset" onclick="resetDiagnosis()">📝 重新诊断</button>
+                    <button class="btn btn-save" onclick="saveReport()">💾 保存报告</button>
+                    <button class="btn btn-compare" onclick="restartTrain()">🔄 再次挑战</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第3页：历史报告 -->
+        <div class="page" id="page3">
+            <div class="card" style="overflow-y:auto;">
+                <div class="page-title"><span class="icon">📜</span><span>历史训练档案</span></div>
+                <div id="historyPageContent" style="flex:1; overflow-y:auto;">
+                    <div class="intro-text" style="margin-top:40px;">暂无历史记录，完成一次训练后即可查看。</div>
+                </div>
+                <button class="btn btn-compare" onclick="goToPage(0)" style="margin-top:12px;">返回首页</button>
+            </div>
+        </div>
+    </div>
+    <div class="nav-dots" id="navDots">
+        <div class="dot active" onclick="goToPage(0)"></div>
+        <div class="dot locked" onclick="goToPage(1)"></div>
+        <div class="dot locked" onclick="goToPage(2)"></div>
+        <div class="dot locked" onclick="goToPage(3)"></div>
+    </div>
+
+    <script>
+        // ==================== 音效系统 ====================
+        const AudioSys = {
+            ctx: null,
+            ensure() {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            play(freq, type, duration, vol = 0.1, delay = 0) {
+                this.ensure();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + duration);
+            },
+            correct() { this.play(523.25, 'sine', 0.1, 0.1); setTimeout(() => this.play(659.25, 'sine', 0.15, 0.1), 60); setTimeout(() => this.play(783.99, 'sine', 0.2, 0.1), 120); },
+            wrong() { this.play(200, 'sawtooth', 0.25, 0.06); setTimeout(() => this.play(150, 'sawtooth', 0.3, 0.06), 100); },
+            levelup() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.play(f, 'sine', 0.15, 0.08), i * 70)); },
+            swap() { this.play(440, 'triangle', 0.08, 0.06); },
+            compare() { this.play(330, 'sine', 0.06, 0.05); },
+            win() { [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => this.play(f, 'sine', 0.25, 0.08), i * 100)); },
+            sorted() { this.play(660, 'sine', 0.3, 0.08); }
+        };
+        function vibrate(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+        // ==================== 背景粒子 ====================
+        const BgParticles = {
+            init() {
+                const canvas = document.getElementById('bgCanvas');
+                const ctx = canvas.getContext('2d');
+                const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+                resize(); window.addEventListener('resize', resize);
+                const particles = Array.from({length: 40}, () => ({
+                    x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                    r: Math.random() * 2.5 + 0.5, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
+                    alpha: Math.random() * 0.4 + 0.1, pulse: Math.random() * Math.PI * 2
+                }));
+                const draw = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    particles.forEach(p => {
+                        p.x += p.vx; p.y += p.vy; p.pulse += 0.02;
+                        if (p.x < 0) p.x = canvas.width; if (p.x > canvas.width) p.x = 0;
+                        if (p.y < 0) p.y = canvas.height; if (p.y > canvas.height) p.y = 0;
+                        const alpha = p.alpha + Math.sin(p.pulse) * 0.1;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, alpha)})`; ctx.fill();
+                    });
+                    requestAnimationFrame(draw);
+                };
+                draw();
+            }
+        };
+
+        // ==================== Confetti ====================
+        const Confetti = {
+            canvas: document.getElementById('confettiCanvas'),
+            ctx: document.getElementById('confettiCanvas').getContext('2d'),
+            pieces: [], animating: false,
+            init() { this.resize(); window.addEventListener('resize', () => this.resize()); },
+            resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; },
+            explode(x, y, count = 60) {
+                for (let i = 0; i < count; i++) {
+                    this.pieces.push({
+                        x: x || this.canvas.width / 2, y: y || this.canvas.height / 2,
+                        vx: (Math.random() - 0.5) * 16, vy: (Math.random() - 0.5) * 16 - 6,
+                        color: `hsl(${Math.random() * 360}, 85%, 60%)`, size: Math.random() * 8 + 4,
+                        rotation: Math.random() * 360, rotSpeed: (Math.random() - 0.5) * 12, gravity: 0.35
+                    });
+                }
+                if (!this.animating) this.animate();
+            },
+            animate() {
+                this.animating = true;
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                for (let i = this.pieces.length - 1; i >= 0; i--) {
+                    const p = this.pieces[i];
+                    p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.vx *= 0.98; p.rotation += p.rotSpeed;
+                    this.ctx.save(); this.ctx.translate(p.x, p.y); this.ctx.rotate(p.rotation * Math.PI / 180);
+                    this.ctx.fillStyle = p.color; this.ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size); this.ctx.restore();
+                    if (p.y > this.canvas.height + 20) this.pieces.splice(i, 1);
+                }
+                if (this.pieces.length > 0) requestAnimationFrame(() => this.animate());
+                else this.animating = false;
+            }
+        };
+
+        // ==================== 维度配置 ====================
+        const DIMENSIONS = [
+            { id: 1, name: '排序逻辑/过程理解', icon: '🔄', desc: '理解冒泡排序的基本流程与原理', color: '#667eea' },
+            { id: 2, name: '时间复杂度分析', icon: '⏱️', desc: '掌握算法效率与复杂度计算', color: '#f093fb' },
+            { id: 3, name: '稳定性与特性', icon: '⚖️', desc: '理解排序算法的稳定性与核心特性', color: '#4facfe' },
+            { id: 4, name: '优化与提前终止', icon: '⚡', desc: '掌握 swapped 优化等进阶技巧', color: '#43e97b' },
+            { id: 5, name: '实际应用/手动模拟', icon: '🎮', desc: '能够手动推演排序过程', color: '#fa709a' }
+        ];
+
+        // ==================== 15题诊断题库 ====================
+        const quizData = [
+            // 维度1：排序逻辑/过程理解（3题）
+            {
+                question: "在冒泡排序中，每一轮遍历后，哪个元素的位置一定是正确的？",
+                options: ["最小的元素", "最大的元素", "中间的元素", "随机的元素"],
+                correct: 1, dimension: 1,
+                explain: "每一轮冒泡会将当前未排序区间中的最大元素'浮'到正确位置（数组末尾），就像气泡上升一样。"
+            },
+            {
+                question: "冒泡排序进行第 k 轮遍历时，需要比较的元素对数是多少？（假设数组长度为 n，且尚未提前终止）",
+                options: ["n - k", "n - k - 1", "n - 1", "k"],
+                correct: 1, dimension: 1,
+                explain: "第 k 轮（从0开始）需要比较 n - k - 1 对。因为每轮结束后，最大的 k+1 个元素已经就位，无需再比较。"
+            },
+            {
+                question: "冒泡排序的核心思想可以用哪个比喻最贴切地描述？",
+                options: ["像抽牌一样每次选出最小的", "像气泡一样轻的上升、重的下沉", "像分治一样把问题一分为二", "像插入一样逐个构建有序序列"],
+                correct: 1, dimension: 1,
+                explain: "冒泡排序的名字来源于'气泡'的比喻：较大的元素像较重的气泡一样逐渐'下沉'到数组底部（末尾）。"
+            },
+            // 维度2：时间复杂度分析（3题）
+            {
+                question: "冒泡排序的时间复杂度在最坏情况下是多少？",
+                options: ["O(n)", "O(n log n)", "O(n²)", "O(2ⁿ)"],
+                correct: 2, dimension: 2,
+                explain: "冒泡排序需要双重循环遍历数组。外层循环最多 n 次，内层循环最多 n 次，因此最坏时间复杂度为 O(n²)。"
+            },
+            {
+                question: "在添加了 swapped 提前终止优化后，冒泡排序在最好情况（数组已经有序）下的时间复杂度是多少？",
+                options: ["O(n²)", "O(n log n)", "O(n)", "O(1)"],
+                correct: 2, dimension: 2,
+                explain: "如果数组已有序，添加 swapped 标志后，只需一轮遍历（n-1 次比较）即可发现无交换并提前退出，时间复杂度降为 O(n)。"
+            },
+            {
+                question: "冒泡排序的空间复杂度是多少？",
+                options: ["O(n)", "O(n²)", "O(log n)", "O(1)"],
+                correct: 3, dimension: 2,
+                explain: "冒泡排序是原地排序算法，只需要常数级别的额外空间（用于临时交换变量），因此空间复杂度为 O(1)。"
+            },
+            // 维度3：稳定性与特性（3题）
+            {
+                question: "冒泡排序是稳定的排序算法吗？",
+                options: ["是", "否", "取决于实现", "只有最优情况是"],
+                correct: 0, dimension: 3,
+                explain: "冒泡排序是稳定的。当相邻元素相等时，如果不交换它们，相等元素的相对顺序就不会改变。"
+            },
+            {
+                question: "以下哪种排序算法与冒泡排序一样，也是稳定的原地排序？",
+                options: ["选择排序", "快速排序", "插入排序", "堆排序"],
+                correct: 2, dimension: 3,
+                explain: "插入排序和冒泡排序一样，是稳定的原地排序。选择排序和堆排序不稳定，快速排序通常不稳定。"
+            },
+            {
+                question: "冒泡排序属于以下哪类排序算法？",
+                options: ["分治排序", "交换排序", "选择排序", "插入排序"],
+                correct: 1, dimension: 3,
+                explain: "冒泡排序通过不断交换相邻逆序元素来实现排序，属于'交换排序'类别。"
+            },
+            // 维度4：优化与提前终止（3题）
+            {
+                question: "如果要提前终止冒泡排序（当已经有序时），需要添加什么机制？",
+                options: ["递归调用", "标志位检测交换", "额外数组", "随机化"],
+                correct: 1, dimension: 4,
+                explain: "设置一个标志位 swapped，如果一轮遍历中没有任何交换发生，说明数组已经有序，可以直接退出循环。"
+            },
+            {
+                question: "在添加了 swapped 优化后，以下哪种输入能让冒泡排序达到最好性能？",
+                options: ["完全逆序的数组", "已经有序的数组", "随机乱序的数组", "只有首尾两个元素逆序"],
+                correct: 1, dimension: 4,
+                explain: "已经有序的数组只需一轮比较即可通过 swapped 标志检测到无需交换，直接提前终止，达到 O(n) 的最好性能。"
+            },
+            {
+                question: "鸡尾酒排序（双向冒泡排序）相比普通冒泡排序的优势是什么？",
+                options: ["时间复杂度降为 O(n)", "能够同时让最大和最小元素归位", "不需要额外空间", "是稳定排序"],
+                correct: 1, dimension: 4,
+                explain: "鸡尾酒排序每轮先从左到右把最大元素沉底，再从右到左把最小元素浮顶，因此每轮可以让两个元素归位，在某些情况下减少遍历轮数。"
+            },
+            // 维度5：实际应用/手动模拟（3题）
+            {
+                question: "以下数组 [5, 3, 8, 6, 2] 经过第一轮冒泡排序后结果是？",
+                options: ["[3, 5, 6, 2, 8]", "[3, 5, 8, 6, 2]", "[5, 3, 6, 2, 8]", "[2, 3, 5, 6, 8]"],
+                correct: 0, dimension: 5,
+                explain: "第一轮比较相邻元素并交换：5↔3→[3,5,8,6,2]，5↔8不变，8↔6→[3,5,6,8,2]，8↔2→[3,5,6,2,8]。"
+            },
+            {
+                question: "数组 [4, 1, 3, 2] 使用普通冒泡排序（无提前终止优化）需要多少轮才能完成排序？",
+                options: ["2 轮", "3 轮", "4 轮", "5 轮"],
+                correct: 1, dimension: 5,
+                explain: "n=4 的数组，普通冒泡排序需要 n-1=3 轮。第1轮后[1,3,2,4]，第2轮后[1,2,3,4]，第3轮确认有序。"
+            },
+            {
+                question: "数组 [7, 6, 5, 4, 3] 完全逆序，使用普通冒泡排序总共需要进行多少次交换？",
+                options: ["5 次", "8 次", "10 次", "15 次"],
+                correct: 2, dimension: 5,
+                explain: "完全逆序数组需要交换次数为 n(n-1)/2 = 5×4/2 = 10 次。第1轮4次，第2轮3次，第3轮2次，第4轮1次。"
+            }
+        ];
+
+        // ==================== 全局状态 ====================
+        let currentPage = 0;
+        const totalPages = 4;
+        let startX = 0, startY = 0, isDragging = false;
+
+        const AIState = {
+            level: 'beginner',
+            dimScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+            dimAnswers: { 1: [], 2: [], 3: [], 4: [], 5: [] },
+            weakPoints: [],
+            strongPoints: [],
+            score: 0, streak: 0, maxStreak: 0,
+            rounds: 0, totalSteps: 0, correctSteps: 0,
+            hintUsed: 0, skipUsed: 0,
+            diagnosisDone: false, trainingDone: false,
+            skippedQuestions: [],
+            selectedFocusDim: null,
+            historyReports: []
+        };
+
+        // ==================== localStorage 持久化 ====================
+        const Storage = {
+            KEYS: {
+                diagnosis: 'bubble_ai_diagnosis_v2',
+                progress: 'bubble_ai_progress_v2',
+                reports: 'bubble_ai_reports_v2'
+            },
+            saveDiagnosis() {
+                const data = {
+                    dimScores: AIState.dimScores,
+                    weakPoints: AIState.weakPoints,
+                    strongPoints: AIState.strongPoints,
+                    skippedQuestions: AIState.skippedQuestions,
+                    timestamp: Date.now(),
+                    diagnosisDone: AIState.diagnosisDone
+                };
+                localStorage.setItem(this.KEYS.diagnosis, JSON.stringify(data));
+            },
+            loadDiagnosis() {
+                try {
+                    const raw = localStorage.getItem(this.KEYS.diagnosis);
+                    if (!raw) return null;
+                    return JSON.parse(raw);
+                } catch (e) { return null; }
+            },
+            saveProgress() {
+                const data = {
+                    score: AIState.score,
+                    streak: AIState.streak,
+                    maxStreak: AIState.maxStreak,
+                    rounds: AIState.rounds,
+                    totalSteps: AIState.totalSteps,
+                    correctSteps: AIState.correctSteps,
+                    hintUsed: AIState.hintUsed,
+                    skipUsed: AIState.skipUsed,
+                    timestamp: Date.now()
+                };
+                localStorage.setItem(this.KEYS.progress, JSON.stringify(data));
+            },
+            loadProgress() {
+                try {
+                    const raw = localStorage.getItem(this.KEYS.progress);
+                    if (!raw) return null;
+                    return JSON.parse(raw);
+                } catch (e) { return null; }
+            },
+            saveReport(report) {
+                let reports = this.loadReports() || [];
+                reports.unshift(report);
+                if (reports.length > 20) reports = reports.slice(0, 20);
+                localStorage.setItem(this.KEYS.reports, JSON.stringify(reports));
+                AIState.historyReports = reports;
+            },
+            loadReports() {
+                try {
+                    const raw = localStorage.getItem(this.KEYS.reports);
+                    if (!raw) return [];
+                    return JSON.parse(raw);
+                } catch (e) { return []; }
+            },
+            clearAll() {
+                localStorage.removeItem(this.KEYS.diagnosis);
+                localStorage.removeItem(this.KEYS.progress);
+                localStorage.removeItem(this.KEYS.reports);
+            }
+        };
+
+        // ==================== 千人千面关卡配置（基于多维度组合） ====================
+        function generateLevelConfig(dimScores, focusDim) {
+            const configs = [];
+            // 基于各维度得分的加权平均计算综合水平
+            const scores = Object.values(dimScores);
+            const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
+            const minScore = Math.min(...scores);
+
+            // 基础配置参数
+            let baseCount = 3, baseHints = 5, maxVal = 30, guideDetail = true;
+
+            // 根据平均分调整基础难度
+            if (avgScore >= 80) { baseCount = 5; baseHints = 1; maxVal = 99; guideDetail = false; }
+            else if (avgScore >= 60) { baseCount = 4; baseHints = 3; maxVal = 60; guideDetail = false; }
+            else if (avgScore >= 40) { baseCount = 4; baseHints = 4; maxVal = 40; guideDetail = true; }
+
+            // 根据最低分维度进一步调整（保底机制）
+            if (minScore < 30) { baseHints = Math.max(baseHints, 4); guideDetail = true; }
+
+            // 重点突破维度额外提示
+            const focusBonus = focusDim ? 2 : 0;
+
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#ff6b6b'];
+
+            for (let i = 0; i < 6; i++) {
+                // 逐关递增难度
+                const levelCount = baseCount + Math.floor(i / 2);
+                const levelHints = Math.max(0, baseHints - i + focusBonus);
+                const levelMaxVal = Math.min(99, maxVal + i * 8);
+
+                // 维度4（优化）弱则强调 swapped 优化引导
+                const dim4Weak = (dimScores[4] || 0) < 50;
+                // 维度1（逻辑）弱则增加详细引导
+                const dim1Weak = (dimScores[1] || 0) < 50;
+
+                configs.push({
+                    name: `第 ${i + 1} 关`,
+                    count: levelCount,
+                    hints: levelHints,
+                    maxVal: levelMaxVal,
+                    colors: colors.slice(0, levelCount),
+                    guideDetail: guideDetail || dim1Weak,
+                    emphasizeSwapOpt: dim4Weak && i >= 2, // 维度4弱时在中后期关卡强调优化
+                    focusDim: focusDim
+                });
+            }
+            return configs;
+        }
+        let LEVEL_CONFIG = [];
+
+        // ==================== 页面滑动控制 ====================
+        function goToPage(index) {
+            if (index < 0 || index >= totalPages) return;
+            if (index === 1 && !AIState.diagnosisDone) return;
+            if (index === 2 && !AIState.trainingDone) return;
+            currentPage = index;
+            document.getElementById('slider').style.transform = `translateX(-${index * 25}%)`;
+            document.querySelectorAll('.dot').forEach((dot, i) => { dot.classList.toggle('active', i === index); });
+            if (index === 0) initQuiz();
+            if (index === 1) initGame();
+            if (index === 2) generateReport();
+            if (index === 3) renderHistoryPage();
+        }
+        document.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; isDragging = true; }, {passive: true});
+        document.addEventListener('touchend', (e) => {
+            if (!isDragging) return; isDragging = false;
+            const endX = e.changedTouches[0].clientX, endY = e.changedTouches[0].clientY;
+            const diffX = startX - endX, diffY = startY - endY;
+            if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+                if (diffX > 0 && currentPage < totalPages - 1) {
+                    if ((currentPage === 0 && AIState.diagnosisDone) || (currentPage === 1 && AIState.trainingDone) || currentPage === 2 || currentPage === 3) goToPage(currentPage + 1);
+                } else if (diffX < 0 && currentPage > 0) goToPage(currentPage - 1);
+            }
+        });
+
+        // ==================== 诊断系统 ====================
+        let currentQuestion = 0;
+        let quizAnswers = [];
+
+        function startDiagnosis() {
+            document.getElementById('featureShowcase').style.display = 'none';
+            const inner = document.getElementById('quizInner');
+            inner.style.display = 'flex';
+            inner.style.flexDirection = 'column';
+            inner.style.justifyContent = 'center';
+            showQuestion();
+        }
+
+        function initQuiz() {
+            currentQuestion = 0; 
+            quizAnswers = []; 
+            AIState.diagnosisDone = false;
+            AIState.skippedQuestions = [];
+            AIState.dimScores = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            AIState.dimAnswers = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+            AIState.selectedFocusDim = null;
+            document.getElementById('featureShowcase').style.display = 'flex';
+            document.getElementById('quizInner').style.display = 'none';
+            document.getElementById('diagnosisResult').style.display = 'none';
+            document.getElementById('quizContainer').style.display = 'flex';
+        }
+
+        function getCurrentDimension() {
+            return quizData[currentQuestion].dimension;
+        }
+
+        function getDimensionName(dimId) {
+            const dim = DIMENSIONS.find(d => d.id === dimId);
+            return dim ? dim.name : '未知维度';
+        }
+
+        function showQuestion() {
+            const q = quizData[currentQuestion];
+            const progress = ((currentQuestion) / quizData.length) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('dimIndicator').textContent = `维度 ${q.dimension}/5：${getDimensionName(q.dimension)}`;
+            document.getElementById('skipIndicator').textContent = `已跳过 ${AIState.skippedQuestions.length} 题`;
+
+            document.getElementById('quizContent').innerHTML = `
+                <div class="question-card">
+                    <div class="question-number">
+                        <span>问题 ${currentQuestion + 1} / ${quizData.length}</span>
+                        <span class="question-dim">${getDimensionName(q.dimension)}</span>
+                    </div>
+                    <div class="question-text">${q.question}</div>
+                    <div class="options">${q.options.map((opt, idx) => `<div class="option" onclick="selectOption(${idx})" data-idx="${idx}">${opt}</div>`).join('')}</div>
+                    <div style="margin-top:12px; text-align:center;">
+                        <button class="btn btn-skip" onclick="skipQuestion()" style="max-width:200px;">⏭ 跳过本题（不计分）</button>
+                    </div>
+                </div>`;
+        }
+
+        function selectOption(idx) {
+            const options = document.querySelectorAll('.option');
+            options.forEach(o => o.style.pointerEvents = 'none');
+            options[idx].classList.add('selected');
+            const q = quizData[currentQuestion];
+            const isCorrect = idx === q.correct;
+
+            // 记录答案
+            quizAnswers.push({ 
+                correct: isCorrect, 
+                dimension: q.dimension,
+                questionIndex: currentQuestion
+            });
+            AIState.dimAnswers[q.dimension].push(isCorrect);
+
+            setTimeout(() => {
+                options[idx].classList.add(isCorrect ? 'correct' : 'wrong');
+                options[q.correct].classList.add('correct');
+                AudioSys[isCorrect ? 'correct' : 'wrong']();
+                if (!isCorrect) vibrate([40, 80, 40]);
+                if (!isCorrect) setTimeout(() => showExplain(q.explain), 600);
+                else setTimeout(() => nextQuestion(), 800);
+            }, 300);
+        }
+
+        function skipQuestion() {
+            const q = quizData[currentQuestion];
+            AIState.skippedQuestions.push({
+                questionIndex: currentQuestion,
+                dimension: q.dimension
+            });
+            AudioSys.compare();
+            nextQuestion();
+        }
+
+        function showExplain(text) {
+            const popup = document.getElementById('feedbackPopup');
+            popup.innerHTML = `<div style="font-size:14px; line-height:1.6;">📖 ${text}</div>`;
+            popup.className = 'feedback-popup success show';
+            setTimeout(() => { popup.classList.remove('show'); nextQuestion(); }, 2000);
+        }
+
+        function nextQuestion() {
+            currentQuestion++;
+            if (currentQuestion < quizData.length) showQuestion();
+            else finishDiagnosis();
+        }
+
+        function finishDiagnosis() {
+            document.getElementById('quizContainer').style.display = 'none';
+            document.getElementById('diagnosisResult').style.display = 'block';
+
+            // 计算各维度得分
+            const dimScores = {};
+            const dimWeak = [];
+            const dimStrong = [];
+
+            for (let dimId = 1; dimId <= 5; dimId++) {
+                const answers = AIState.dimAnswers[dimId];
+                const totalInDim = quizData.filter(q => q.dimension === dimId).length;
+                const skippedInDim = AIState.skippedQuestions.filter(s => s.dimension === dimId).length;
+                const answeredInDim = totalInDim - skippedInDim;
+
+                if (answeredInDim > 0) {
+                    const correctInDim = answers.filter(a => a).length;
+                    dimScores[dimId] = Math.round((correctInDim / answeredInDim) * 100);
+                } else {
+                    dimScores[dimId] = 0; // 全部跳过则记为0
+                }
+
+                AIState.dimScores[dimId] = dimScores[dimId];
+
+                if (dimScores[dimId] < 60) dimWeak.push(dimId);
+                else if (dimScores[dimId] >= 80) dimStrong.push(dimId);
+            }
+
+            AIState.weakPoints = dimWeak.map(id => getDimensionName(id));
+            AIState.strongPoints = dimStrong.map(id => getDimensionName(id));
+
+            // 综合评级
+            const avgScore = Object.values(dimScores).reduce((a, b) => a + b, 0) / 5;
+            let levelTitle, badgeText, emoji;
+            if (avgScore >= 80) { levelTitle = '高级学员'; badgeText = '高'; emoji = '🏆'; AIState.level = 'advanced'; }
+            else if (avgScore >= 60) { levelTitle = '中级学员'; badgeText = '中'; emoji = '💪'; AIState.level = 'intermediate'; }
+            else { levelTitle = '入门级学员'; badgeText = '初'; emoji = '🌱'; AIState.level = 'beginner'; }
+
+            document.getElementById('diagEmoji').textContent = emoji;
+            document.getElementById('diagTitle').textContent = `AI 诊断完成 · ${levelTitle}`;
+
+            // 显示跳过信息
+            if (AIState.skippedQuestions.length > 0) {
+                document.getElementById('skipInfoBox').style.display = 'block';
+                document.getElementById('skipCount').textContent = AIState.skippedQuestions.length;
+            }
+
+            // 渲染五维雷达图
+            renderDimRadar(dimScores);
+
+            // 渲染个性化学习路径
+            renderPathGrid(dimScores, dimWeak);
+
+            // AI 教练点评
+            generateDimBasedCoaching(dimScores, dimWeak, dimStrong, avgScore);
+
+            // 保存诊断结果
+            AIState.diagnosisDone = true;
+            Storage.saveDiagnosis();
+            document.querySelectorAll('.dot')[1].classList.remove('locked');
+
+            // 重置训练状态
+            AIState.score = 0; AIState.streak = 0; AIState.maxStreak = 0; AIState.rounds = 0;
+            AIState.totalSteps = 0; AIState.correctSteps = 0; AIState.hintUsed = 0; AIState.skipUsed = 0;
+
+            Confetti.explode(window.innerWidth / 2, window.innerHeight / 2, 50);
+            AudioSys.levelup();
+        }
+
+        function renderDimRadar(dimScores) {
+            const container = document.getElementById('dimRadarContainer');
+            const levels = [
+                { min: 80, cls: 'excellent', label: '优秀' },
+                { min: 60, cls: 'good', label: '良好' },
+                { min: 40, cls: 'fair', label: '一般' },
+                { min: 0, cls: 'weak', label: '薄弱' }
+            ];
+
+            container.innerHTML = DIMENSIONS.map(dim => {
+                const score = dimScores[dim.id] || 0;
+                const level = levels.find(l => score >= l.min);
+                return `
+                    <div class="dim-radar-item">
+                        <div class="dim-radar-label">${dim.icon} ${dim.name.split('/')[0]}</div>
+                        <div class="dim-radar-bar-wrap">
+                            <div class="dim-radar-bar ${level.cls}" style="width:${score}%"></div>
+                        </div>
+                        <div class="dim-radar-value ${level.cls}">${score}%</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPathGrid(dimScores, dimWeak) {
+            const grid = document.getElementById('pathGrid');
+            grid.innerHTML = DIMENSIONS.map(dim => {
+                const score = dimScores[dim.id] || 0;
+                const isWeak = dimWeak.includes(dim.id);
+                const isSelected = AIState.selectedFocusDim === dim.id;
+                return `
+                    <div class="path-card ${isWeak ? 'weak-dim' : ''} ${isSelected ? 'selected' : ''}" 
+                         onclick="selectFocusDim(${dim.id})" data-dim="${dim.id}">
+                        ${isWeak ? '<div class="path-priority">优先</div>' : ''}
+                        <span class="path-icon">${dim.icon}</span>
+                        <div class="path-name">${dim.name.split('/')[0]}</div>
+                        <div class="path-score ${isWeak ? 'weak' : 'good'}">${score}% 掌握度</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectFocusDim(dimId) {
+            AIState.selectedFocusDim = dimId;
+            document.querySelectorAll('.path-card').forEach(card => {
+                card.classList.toggle('selected', parseInt(card.dataset.dim) === dimId);
+            });
+            AudioSys.compare();
+        }
+
+        function confirmPathAndGo() {
+            if (!AIState.selectedFocusDim) {
+                // 自动选择最薄弱的维度
+                const dimWeak = [];
+                for (let i = 1; i <= 5; i++) {
+                    if ((AIState.dimScores[i] || 0) < 60) dimWeak.push(i);
+                }
+                AIState.selectedFocusDim = dimWeak.length > 0 ? dimWeak[0] : 1;
+            }
+            goToPage(1);
+        }
+
+        function generateDimBasedCoaching(dimScores, dimWeak, dimStrong, avgScore) {
+            const msgEl = document.getElementById('diagAiMessage');
+            const tagsEl = document.getElementById('diagAiTags');
+            const suggestionsEl = document.getElementById('coachSuggestions');
+
+            // 生成综合点评
+            let comment = `<strong>🎯 综合诊断：</strong>你的五维平均掌握度为 <strong>${Math.round(avgScore)}%</strong>。`;
+
+            if (dimStrong.length >= 3) {
+                comment += ` 整体基础扎实，在 <strong>${dimStrong.map(id => getDimensionName(id).split('/')[0]).join('、')}</strong> 方面表现突出。`;
+            } else if (dimWeak.length >= 3) {
+                comment += ` 多个维度需要加强，建议从薄弱项入手系统学习。`;
+            } else {
+                comment += ` 能力分布较为均衡，仍有提升空间。`;
+            }
+
+            if (AIState.skippedQuestions.length > 0) {
+                comment += `<br><br>⚠️ 你跳过了 <strong>${AIState.skippedQuestions.length}</strong> 道题，这些未作答的维度可能存在盲区，建议在训练中重点关注。`;
+            }
+
+            msgEl.innerHTML = comment;
+
+            // 生成各维度具体建议
+            const suggestions = [];
+
+            // 薄弱维度建议
+            dimWeak.forEach(dimId => {
+                const dim = DIMENSIONS.find(d => d.id === dimId);
+                const score = dimScores[dimId];
+                let advice = '';
+                switch(dimId) {
+                    case 1: advice = '建议通过可视化模拟器反复观察每一轮比较过程，理解"最大元素沉底"的核心机制。'; break;
+                    case 2: advice = '重点复习时间复杂度的计算方法，理解最坏情况O(n²)与最好情况O(n)的区别场景。'; break;
+                    case 3: advice = '通过对比实验理解"稳定性"的含义：相等元素排序后相对位置是否改变。'; break;
+                    case 4: advice = '重点掌握 swapped 标志位的使用逻辑，理解提前终止优化的触发条件与效果。'; break;
+                    case 5: advice = '多做手动推演练习，建议用纸笔模拟小规模数组的完整排序过程。'; break;
+                }
+                suggestions.push({
+                    type: 'weak',
+                    title: `${dim.icon} ${dim.name.split('/')[0]}（${score}%）需加强`,
+                    text: advice
+                });
+            });
+
+            // 优势维度鼓励
+            dimStrong.forEach(dimId => {
+                const dim = DIMENSIONS.find(d => d.id === dimId);
+                const score = dimScores[dimId];
+                let praise = '';
+                switch(dimId) {
+                    case 1: praise = '你对排序流程的理解非常到位，这为你学习其他排序算法打下了坚实基础。'; break;
+                    case 2: praise = '你的复杂度分析能力很强，这是算法面试中的核心考察点，继续保持！'; break;
+                    case 3: praise = '你对算法特性的理解很深入，稳定性的概念掌握得很好。'; break;
+                    case 4: praise = '你对优化策略的理解很到位，swapped 优化的应用场景判断准确。'; break;
+                    case 5: praise = '你的手动模拟能力很强，说明你已经形成了良好的算法直觉。'; break;
+                }
+                suggestions.push({
+                    type: 'good',
+                    title: `${dim.icon} ${dim.name.split('/')[0]}（${score}%）表现优秀`,
+                    text: praise
+                });
+            });
+
+            suggestionsEl.innerHTML = suggestions.map(s => `
+                <div class="coach-suggestion dim-${s.type}">
+                    <div class="coach-suggestion-title">${s.type === 'weak' ? '🔴' : '🟢'} ${s.title}</div>
+                    <div class="coach-suggestion-text">${s.text}</div>
+                </div>
+            `).join('');
+
+            // 标签
+            let tagsHtml = '';
+            if (dimWeak.length > 0) {
+                tagsHtml += `<span class="ai-review-tag">📚 薄弱：${dimWeak.map(id => getDimensionName(id).split('/')[0]).join('、')}</span>`;
+            }
+            tagsHtml += `<span class="ai-review-tag">📊 均分：${Math.round(avgScore)}%</span>`;
+            tagsHtml += `<span class="ai-review-tag">🎯 重点：${getDimensionName(AIState.selectedFocusDim || dimWeak[0] || 1).split('/')[0]}</span>`;
+            if (AIState.skippedQuestions.length > 0) {
+                tagsHtml += `<span class="ai-review-tag">⏭ 跳过：${AIState.skippedQuestions.length}题</span>`;
+            }
+            tagsEl.innerHTML = tagsHtml;
+        }
+
+        function loadHistory() {
+            const history = Storage.loadReports();
+            AIState.historyReports = history || [];
+            if (AIState.historyReports.length > 0) {
+                document.getElementById('historySection').style.display = 'block';
+                renderHistoryList();
+            } else {
+                showFeedback('暂无历史记录', 'error');
+            }
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('historyList');
+            if (!AIState.historyReports || AIState.historyReports.length === 0) {
+                list.innerHTML = '<div style="text-align:center; color:#888; font-size:12px; padding:10px;">暂无记录</div>';
+                return;
+            }
+            list.innerHTML = AIState.historyReports.slice(0, 5).map(r => `
+                <div class="history-item">
+                    <span class="history-date">${new Date(r.timestamp).toLocaleDateString()}</span>
+                    <span class="history-score">${r.score}分 · ${r.accuracy}%</span>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            if (confirm('确定清空所有历史记录吗？')) {
+                localStorage.removeItem(Storage.KEYS.reports);
+                AIState.historyReports = [];
+                document.getElementById('historySection').style.display = 'none';
+                showFeedback('历史记录已清空', 'success');
+            }
+        }
+
+        function saveDiagnosisToFile() {
+            const dimScoreText = DIMENSIONS.map(d => `${d.name}: ${AIState.dimScores[d.id]}%`).join('\n');
+            const reportText = `【AI冒泡排序训练营 - 诊断报告】
+━━━━━━━━━━━━━━━━━━━━
+📅 诊断时间：${new Date().toLocaleString()}
+🎯 综合评级：${AIState.level === 'advanced' ? '高级' : AIState.level === 'intermediate' ? '中级' : '入门'}
+📊 五维掌握度：
+${dimScoreText}
+━━━━━━━━━━━━━━━━━━━━
+📚 薄弱维度：${AIState.weakPoints.join('、') || '无'}
+✅ 优势维度：${AIState.strongPoints.join('、') || '无'}
+⏭ 跳过题目：${AIState.skippedQuestions.length} 道
+🎯 重点突破：${AIState.selectedFocusDim ? getDimensionName(AIState.selectedFocusDim) : '未选择'}
+━━━━━━━━━━━━━━━━━━━━
+🤖 AI 教练建议：
+${document.getElementById('diagAiMessage').innerText}`;
+
+            const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `冒泡排序诊断报告_${new Date().getTime()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showFeedback('📄 诊断报告已保存', 'success');
+        }
+
+        function renderHistoryPage() {
+            const container = document.getElementById('historyPageContent');
+            const reports = Storage.loadReports();
+            if (!reports || reports.length === 0) {
+                container.innerHTML = '<div class="intro-text" style="margin-top:40px;">暂无历史记录，完成一次训练后即可查看。</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    ${reports.map((r, i) => `
+                        <div style="background:rgba(255,255,255,0.8); border-radius:16px; padding:16px; border:1px solid rgba(0,0,0,0.05);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <span style="font-size:14px; font-weight:700; color:#1a1a2e;">训练记录 #${reports.length - i}</span>
+                                <span style="font-size:11px; color:#888;">${new Date(r.timestamp).toLocaleString()}</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
+                                <div style="text-align:center; background:rgba(102,126,234,0.08); border-radius:10px; padding:8px;">
+                                    <div style="font-size:18px; font-weight:800; color:var(--primary);">${r.score}</div>
+                                    <div style="font-size:10px; color:#888;">总得分</div>
+                                </div>
+                                <div style="text-align:center; background:rgba(102,126,234,0.08); border-radius:10px; padding:8px;">
+                                    <div style="font-size:18px; font-weight:800; color:var(--primary);">${r.accuracy}%</div>
+                                    <div style="font-size:10px; color:#888;">正确率</div>
+                                </div>
+                                <div style="text-align:center; background:rgba(102,126,234,0.08); border-radius:10px; padding:8px;">
+                                    <div style="font-size:18px; font-weight:800; color:var(--primary);">${r.level}</div>
+                                    <div style="font-size:10px; color:#888;">评级</div>
+                                </div>
+                            </div>
+                            <div style="font-size:12px; color:#666; line-height:1.6;">
+                                完成 ${r.rounds}/6 关 · 最佳连击 ${r.maxStreak} · 提示使用 ${r.hintUsed} 次
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // ==================== 冒泡排序训练器 ====================
+        class BubbleSortTrainer {
+            constructor() {
+                this.array = [];
+                this.originalArray = [];
+                this.n = 0;
+                this.i = 0;
+                this.j = 0;
+                this.state = 'idle';
+                this.logs = [];
+                this.hintsLeft = 3;
+                this.passSwaps = 0;
+                this.totalSwaps = 0;
+                this.totalCompares = 0;
+                this.sortedCount = 0;
+                this.isAnimating = false;
+                this.guideStep = 0;
+                this.swapped = false;
+            }
+
+            initLevel() {
+                const config = LEVEL_CONFIG[Math.min(AIState.rounds, LEVEL_CONFIG.length - 1)];
+                this.hintsLeft = config.hints;
+                this.n = config.count;
+                this.i = 0; this.j = 0;
+                this.state = 'idle';
+                this.logs = [];
+                this.passSwaps = 0; this.totalSwaps = 0; this.totalCompares = 0;
+                this.sortedCount = 0; this.isAnimating = false; this.guideStep = 0;
+                this.swapped = false;
+
+                const used = new Set();
+                this.array = [];
+                while (this.array.length < this.n) {
+                    const v = Math.floor(Math.random() * (config.maxVal - 5)) + 5;
+                    if (!used.has(v)) { used.add(v); this.array.push(v); }
+                }
+                this.originalArray = [...this.array];
+
+                let sorted = true;
+                for (let k = 0; k < this.array.length - 1; k++) {
+                    if (this.array[k] > this.array[k + 1]) { sorted = false; break; }
+                }
+                if (sorted) {
+                    [this.array[0], this.array[1]] = [this.array[1], this.array[0]];
+                    this.originalArray = [...this.array];
+                }
+
+                this.updateUI();
+                this.renderArray();
+                this.renderLogs();
+                this.setStatus('点击「比较」按钮，开始模拟冒泡排序的第 1 轮比较');
+
+                document.getElementById('roundValue').textContent = AIState.rounds + 1;
+                document.getElementById('hintCount').textContent = this.hintsLeft;
+                document.getElementById('diffIndicator').textContent = config.name;
+                const progress = ((AIState.rounds + 1) / 6) * 100;
+                document.getElementById('levelProgressFill').style.width = progress + '%';
+                document.getElementById('levelProgressText').textContent = `${AIState.rounds + 1} / 6`;
+
+                // 根据薄弱维度添加针对性引导
+                const focusDim = AIState.selectedFocusDim;
+                setTimeout(() => {
+                    if (focusDim === 4 || config.emphasizeSwapOpt) {
+                        this.addLog('tip', '💡 提示：冒泡排序每次比较相邻两个数，把大的往后"冒"。注意观察 swapped 标志——若一轮无交换则提前结束！');
+                    } else if (focusDim === 1) {
+                        this.addLog('tip', '💡 提示：每一轮结束后，当前未排序区间的最大元素会"沉"到正确位置。观察绿色区域的变化！');
+                    } else {
+                        this.addLog('tip', '💡 提示：冒泡排序每次比较相邻两个数，把大的往后"冒"。若一轮无交换则提前结束（swapped 优化）！');
+                    }
+                }, 500);
+            }
+
+            renderArray() {
+                const wrapper = document.getElementById('arrayWrapper');
+                wrapper.innerHTML = '';
+                const config = LEVEL_CONFIG[Math.min(AIState.rounds, LEVEL_CONFIG.length - 1)];
+
+                this.array.forEach((val, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'array-item';
+                    item.dataset.index = idx;
+                    item.textContent = val;
+
+                    const colorIdx = idx % config.colors.length;
+                    if (!item.classList.contains('sorted') && !item.classList.contains('comparing')) {
+                        item.style.background = `linear-gradient(135deg, ${config.colors[colorIdx]}, ${this.darken(config.colors[colorIdx], -30)})`;
+                    }
+
+                    const label = document.createElement('span');
+                    label.className = 'index-label';
+                    label.textContent = `[${idx}]`;
+                    item.appendChild(label);
+
+                    wrapper.appendChild(item);
+                });
+
+                this.updatePointers();
+                this.updateZoneDivider();
+                this.updateSortedVisuals();
+            }
+
+            updatePointers() {
+                document.querySelectorAll('.pointer').forEach(p => p.remove());
+                if (this.state === 'complete') return;
+
+                const items = document.querySelectorAll('.array-item');
+                const wrapper = document.getElementById('arrayWrapper');
+
+                if (this.i < this.n - 1 && this.state !== 'idle') {
+                    const iIdx = this.n - this.i - 1;
+                    if (iIdx >= 0 && iIdx < items.length) {
+                        const iItem = items[iIdx];
+                        const iPtr = document.createElement('div');
+                        iPtr.className = 'pointer i';
+                        iPtr.textContent = `i=${this.i}`;
+                        iPtr.style.top = (iItem.offsetTop + iItem.offsetHeight / 2 - 10) + 'px';
+                        wrapper.appendChild(iPtr);
+                    }
+                }
+
+                if (this.j < this.n - this.i - 1) {
+                    const jItem = items[this.j];
+                    const jPtr = document.createElement('div');
+                    jPtr.className = 'pointer j';
+                    jPtr.textContent = `j=${this.j}`;
+                    jPtr.style.top = (jItem.offsetTop + jItem.offsetHeight / 2 - 10) + 'px';
+                    wrapper.appendChild(jPtr);
+                }
+            }
+
+            updateZoneDivider() {
+                const divider = document.getElementById('zoneDivider');
+                const label = document.getElementById('zoneLabel');
+                const items = document.querySelectorAll('.array-item');
+
+                if (this.sortedCount > 0 && this.sortedCount < this.n) {
+                    const sortedStartIdx = this.n - this.sortedCount;
+                    if (sortedStartIdx > 0 && sortedStartIdx <= items.length) {
+                        const item = items[sortedStartIdx];
+                        divider.style.display = 'block';
+                        label.style.display = 'block';
+                        divider.style.top = (item.offsetTop - 10) + 'px';
+                        divider.style.left = '10px';
+                        label.style.top = (item.offsetTop - 18) + 'px';
+                    } else {
+                        divider.style.display = 'none';
+                        label.style.display = 'none';
+                    }
+                } else {
+                    divider.style.display = 'none';
+                    label.style.display = 'none';
+                }
+            }
+
+            updateSortedVisuals() {
+                const items = document.querySelectorAll('.array-item');
+                const sortedStartIdx = this.n - this.sortedCount;
+                items.forEach((item, idx) => {
+                    item.classList.remove('sorted', 'comparing', 'will-swap');
+                    if (idx >= sortedStartIdx && this.sortedCount > 0) {
+                        item.classList.add('sorted');
+                    }
+                });
+            }
+
+            compare() {
+                if (this.isAnimating || this.state === 'complete') return;
+                if (this.state !== 'idle' && this.state !== 'pass_complete') return;
+
+                AudioSys.compare();
+                this.isAnimating = true;
+                this.totalCompares++;
+                AIState.totalSteps++;
+
+                const valJ = this.array[this.j];
+                const valJ1 = this.array[this.j + 1];
+
+                const items = document.querySelectorAll('.array-item');
+                items[this.j].classList.add('comparing');
+                items[this.j + 1].classList.add('comparing');
+
+                this.addLog('compare', `第${this.i + 1}趟：比较 A[${this.j}]=${valJ} 和 A[${this.j + 1}]=${valJ1}`);
+
+                const config = LEVEL_CONFIG[Math.min(AIState.rounds, LEVEL_CONFIG.length - 1)];
+                setTimeout(() => {
+                    this.state = 'compared';
+                    this.setStatus(`🔍 比较完成：A[${this.j}]=${valJ} 和 A[${this.j + 1}]=${valJ1}。请选择你的判断！`, 'hint');
+
+                    this.enableBtn('btnSwap', true);
+                    this.enableBtn('btnNext', true);
+
+                    if (config.guideDetail && this.guideStep === 0) {
+                        this.addLog('tip', '💡 现在你可以选择「交换它们」或「继续下一步」，练习你的判断！');
+                        this.guideStep++;
+                    }
+
+                    this.isAnimating = false;
+                    this.enableBtn('btnCompare', false);
+                }, 400);
+            }
+
+            swap() {
+                if (this.isAnimating || this.state !== 'compared') return;
+
+                const valJ = this.array[this.j];
+                const valJ1 = this.array[this.j + 1];
+                const shouldSwap = valJ > valJ1;
+
+                if (shouldSwap) {
+                    AIState.correctSteps++;
+                    showFeedback(`✅ 正确！${valJ} > ${valJ1}，需要交换`, 'success');
+                    AudioSys.correct();
+
+                    this.isAnimating = true;
+                    AudioSys.swap();
+
+                    const items = document.querySelectorAll('.array-item');
+                    const itemA = items[this.j];
+                    const itemB = items[this.j + 1];
+
+                    const rectA = itemA.getBoundingClientRect();
+                    const rectB = itemB.getBoundingClientRect();
+                    const dist = rectB.left - rectA.left;
+
+                    itemA.style.setProperty('--swap-dist', dist + 'px');
+                    itemB.style.setProperty('--swap-dist', dist + 'px');
+                    itemA.style.animation = 'swapLeft 0.5s ease forwards';
+                    itemB.style.animation = 'swapRight 0.5s ease forwards';
+
+                    this.addLog('swap', `第${this.i + 1}趟：交换 A[${this.j}]=${valJ} 和 A[${this.j + 1}]=${valJ1}`);
+
+                    setTimeout(() => {
+                        [this.array[this.j], this.array[this.j + 1]] = [this.array[this.j + 1], this.array[this.j]];
+                        this.swapped = true;
+                        this.passSwaps++;
+                        this.totalSwaps++;
+
+                        itemA.style.animation = '';
+                        itemB.style.animation = '';
+                        this.renderArray();
+
+                        this.state = 'idle';
+                        this.enableBtn('btnSwap', false);
+                        this.enableBtn('btnNext', false);
+
+                        this.j++;
+
+                        if (this.j >= this.n - this.i - 1) {
+                            this.finishPass();
+                        } else {
+                            this.setStatus(`✅ 交换完成！${valJ} > ${valJ1}，继续比较下一对 A[${this.j}] 和 A[${this.j + 1}]`, 'success');
+                            this.enableBtn('btnCompare', true);
+                            this.isAnimating = false;
+                        }
+                    }, 500);
+                } else {
+                    showFeedback(`❌ 错误！${valJ} ≤ ${valJ1}，无需交换，请重新选择`, 'error');
+                    AudioSys.wrong();
+                    AIState.streak = 0;
+                    document.getElementById('streakValue').textContent = 0;
+                    this.addLog('noswap', `第${this.i + 1}趟：错误选择交换，${valJ} ≤ ${valJ1}，无需交换`);
+                    this.setStatus(`❌ 错误！${valJ} ≤ ${valJ1}，无需交换，请重新选择`, 'error');
+                }
+            }
+
+            nextStep() {
+                if (this.isAnimating || this.state !== 'compared') return;
+
+                const valJ = this.array[this.j];
+                const valJ1 = this.array[this.j + 1];
+                const shouldSwap = valJ > valJ1;
+
+                if (!shouldSwap) {
+                    AIState.correctSteps++;
+                    showFeedback(`✅ 正确！${valJ} ≤ ${valJ1}，无需交换`, 'success');
+                    AudioSys.correct();
+
+                    this.addLog('noswap', `第${this.i + 1}趟：正确选择继续，${valJ} ≤ ${valJ1}，无需交换`);
+
+                    const items = document.querySelectorAll('.array-item');
+                    items[this.j].classList.remove('comparing');
+                    items[this.j + 1].classList.remove('comparing');
+
+                    this.j++;
+                    this.state = 'idle';
+                    this.enableBtn('btnSwap', false);
+                    this.enableBtn('btnNext', false);
+
+                    if (this.j >= this.n - this.i - 1) {
+                        this.finishPass();
+                    } else {
+                        this.setStatus(`⏭ 继续比较 A[${this.j}]=${this.array[this.j]} 和 A[${this.j + 1}]=${this.array[this.j + 1]}，${this.array[this.j]} ≤ ${this.array[this.j + 1]}，无需交换`, 'success');
+                        this.enableBtn('btnCompare', true);
+                        this.isAnimating = false;
+                    }
+                } else {
+                    showFeedback(`❌ 错误！${valJ} > ${valJ1}，需要交换，请重新选择`, 'error');
+                    AudioSys.wrong();
+                    AIState.streak = 0;
+                    document.getElementById('streakValue').textContent = 0;
+                    this.addLog('noswap', `第${this.i + 1}趟：错误选择继续，${valJ} > ${valJ1}，需要交换`);
+                    this.setStatus(`❌ 错误！${valJ} > ${valJ1}，需要交换，请重新选择`, 'error');
+                }
+            }
+
+            finishPass() {
+                this.sortedCount++;
+                const sortedIdx = this.n - this.sortedCount;
+
+                const items = document.querySelectorAll('.array-item');
+                if (sortedIdx >= 0 && sortedIdx < items.length) {
+                    items[sortedIdx].classList.add('sorted');
+                }
+
+                AudioSys.sorted();
+
+                if (!this.swapped) {
+                    this.addLog('pass', `🚀 第${this.i + 1}趟完成，本轮无交换！swapped 优化触发，数组已有序，提前终止！`);
+                    this.setStatus('🚀 提前终止！本轮无交换，数组已有序（swapped 优化生效）', 'success');
+                    items.forEach(item => item.classList.add('sorted'));
+                    this.state = 'complete';
+                    this.enableBtn('btnCompare', false);
+                    this.enableBtn('btnSwap', false);
+                    this.enableBtn('btnNext', false);
+                    setTimeout(() => this.finishRound(), 1200);
+                    return;
+                }
+
+                this.addLog('pass', `🎉 第${this.i + 1}趟完成！最大数 ${this.array[sortedIdx]} 已沉到位置 [${sortedIdx}]`);
+
+                if (this.sortedCount >= this.n - 1) {
+                    this.state = 'complete';
+                    items.forEach(item => item.classList.add('sorted'));
+                    this.setStatus('🎉 排序完成！数组已经从小到大有序', 'success');
+                    this.enableBtn('btnCompare', false);
+                    this.enableBtn('btnSwap', false);
+                    this.enableBtn('btnNext', false);
+                    setTimeout(() => this.finishRound(), 1000);
+                } else {
+                    this.i++;
+                    this.j = 0;
+                    this.passSwaps = 0;
+                    this.swapped = false;
+                    this.state = 'idle';
+                    this.setStatus(`🔄 开始第 ${this.i + 1} 趟，比较范围：A[0] 到 A[${this.n - this.i - 1}]`);
+                    this.enableBtn('btnCompare', true);
+                    this.isAnimating = false;
+                    this.updatePointers();
+                    this.updateZoneDivider();
+                }
+            }
+
+            finishRound() {
+                AIState.correctSteps++;
+                AIState.streak++;
+                if (AIState.streak > AIState.maxStreak) AIState.maxStreak = AIState.streak;
+
+                const points = 100 * (AIState.rounds + 1) * (AIState.streak > 2 ? 2 : 1);
+                AIState.score += points;
+                document.getElementById('scoreValue').textContent = AIState.score;
+                document.getElementById('streakValue').textContent = AIState.streak;
+
+                showFeedback(`🎉 排序完成！+${points}分`, 'success');
+                AudioSys.win();
+                Confetti.explode();
+                vibrate([30, 50, 30]);
+
+                if (AIState.rounds + 1 >= 6) {
+                    setTimeout(() => this.finishTraining(), 1500);
+                } else {
+                    setTimeout(() => this.showLevelTransition(), 1000);
+                }
+            }
+
+            showLevelTransition() {
+                const transition = document.getElementById('levelTransition');
+                const nextLevel = AIState.rounds + 2;
+                document.getElementById('transitionTitle').textContent = `第 ${nextLevel} 关`;
+                const descs = ['难度升级，数组更长！', '继续挑战，保持专注！', '算法思维正在提升！', '接近精通，冲刺！', '终极挑战，一鼓作气！'];
+                document.getElementById('transitionDesc').textContent = descs[AIState.rounds] || '继续前进！';
+                transition.classList.add('show');
+                setTimeout(() => {
+                    transition.classList.remove('show');
+                    AIState.rounds++;
+                    this.initLevel();
+                }, 2000);
+            }
+
+            finishTraining() {
+                AIState.trainingDone = true;
+                Storage.saveProgress();
+                // 保存报告
+                const accuracy = AIState.totalSteps > 0 ? Math.round((AIState.correctSteps / AIState.totalSteps) * 100) : 0;
+                Storage.saveReport({
+                    score: AIState.score,
+                    accuracy: accuracy,
+                    level: AIState.level,
+                    rounds: AIState.rounds + 1,
+                    maxStreak: AIState.maxStreak,
+                    hintUsed: AIState.hintUsed,
+                    timestamp: Date.now()
+                });
+                document.querySelectorAll('.dot')[2].classList.remove('locked');
+                document.querySelectorAll('.dot')[3].classList.remove('locked');
+                goToPage(2);
+            }
+
+            useHint() {
+                if (this.hintsLeft <= 0) { showFeedback('提示次数已用完', 'error'); return; }
+                if (this.state === 'complete') return;
+
+                this.hintsLeft--;
+                AIState.hintUsed++;
+                document.getElementById('hintCount').textContent = this.hintsLeft;
+                AudioSys.compare();
+
+                let hintMsg = '';
+                if (this.state === 'idle' || this.state === 'pass_complete') {
+                    const valJ = this.array[this.j];
+                    const valJ1 = this.array[this.j + 1];
+                    if (valJ > valJ1) {
+                        hintMsg = `💡 提示：A[${this.j}]=${valJ} > A[${this.j + 1}]=${valJ1}，应该交换！`;
+                    } else {
+                        hintMsg = `💡 提示：A[${this.j}]=${valJ} ≤ A[${this.j + 1}]=${valJ1}，无需交换，直接继续`;
+                    }
+                } else if (this.state === 'compared') {
+                    const valJ = this.array[this.j];
+                    const valJ1 = this.array[this.j + 1];
+                    if (valJ > valJ1) {
+                        hintMsg = `💡 提示：A[${this.j}]=${valJ} > A[${this.j + 1}]=${valJ1}，应该交换！`;
+                    } else {
+                        hintMsg = `💡 提示：A[${this.j}]=${valJ} ≤ A[${this.j + 1}]=${valJ1}，无需交换，直接继续`;
+                    }
+                }
+                hintMsg += ' [swapped优化：若整趟无交换则提前结束]';
+
+                this.addLog('tip', hintMsg);
+                this.setStatus(hintMsg, 'hint');
+            }
+
+            skipRound() {
+                AIState.skipUsed++;
+                AIState.streak = 0;
+                document.getElementById('streakValue').textContent = 0;
+                showFeedback('已跳过本关', 'error');
+                AudioSys.wrong();
+                if (AIState.rounds + 1 >= 6) {
+                    setTimeout(() => this.finishTraining(), 500);
+                } else {
+                    AIState.rounds++;
+                    this.initLevel();
+                }
+            }
+
+            resetRound() {
+                this.array = [...this.originalArray];
+                this.i = 0; this.j = 0;
+                this.state = 'idle';
+                this.logs = [];
+                this.passSwaps = 0; this.totalSwaps = 0; this.totalCompares = 0;
+                this.sortedCount = 0; this.isAnimating = false; this.guideStep = 0;
+                this.swapped = false;
+                this.renderArray();
+                this.renderLogs();
+                this.setStatus('已重置，点击「比较」重新开始');
+                this.enableBtn('btnCompare', true);
+                this.enableBtn('btnSwap', false);
+                this.enableBtn('btnNext', false);
+                AIState.streak = 0;
+                document.getElementById('streakValue').textContent = 0;
+                showFeedback('已重置', 'success');
+            }
+
+            addLog(type, text) {
+                this.logs.push({ type, text, time: Date.now() });
+                this.renderLogs();
+            }
+
+            renderLogs() {
+                const list = document.getElementById('logList');
+                document.getElementById('logCount').textContent = `${this.logs.length} 步`;
+                list.innerHTML = this.logs.map(log => `<div class="log-item ${log.type}">${log.text}</div>`).join('');
+                list.scrollTop = list.scrollHeight;
+            }
+
+            setStatus(text, type = '') {
+                const bar = document.getElementById('statusBar');
+                bar.textContent = text;
+                bar.className = 'status-bar ' + type;
+            }
+
+            enableBtn(id, enabled) {
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.disabled = !enabled;
+                    if (enabled) btn.classList.add('btn-glow');
+                    else btn.classList.remove('btn-glow');
+                }
+            }
+
+            updateUI() {
+                this.enableBtn('btnCompare', true);
+                this.enableBtn('btnSwap', false);
+                this.enableBtn('btnNext', false);
+            }
+
+            darken(hex, amount) {
+                const num = parseInt(hex.replace('#', ''), 16);
+                const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+                const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
+                const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
+                return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+            }
+        }
+
+        window.trainer = new BubbleSortTrainer();
+
+        // ==================== 游戏初始化 ====================
+        function initGame() {
+            LEVEL_CONFIG = generateLevelConfig(AIState.dimScores, AIState.selectedFocusDim);
+            window.trainer = new BubbleSortTrainer();
+            trainer.initLevel();
+            if (AIState.rounds === 0) {
+                setTimeout(() => document.getElementById('guideOverlay').classList.add('active'), 600);
+            }
+        }
+
+        function closeGuide() {
+            document.getElementById('guideOverlay').classList.remove('active');
+        }
+
+        function showFeedback(text, type) {
+            const popup = document.getElementById('feedbackPopup');
+            popup.textContent = text;
+            popup.className = `feedback-popup ${type} show`;
+            setTimeout(() => popup.classList.remove('show'), 1200);
+        }
+
+        // ==================== 报告系统 ====================
+        function generateReport() {
+            const accuracy = AIState.totalSteps > 0 ? Math.round((AIState.correctSteps / AIState.totalSteps) * 100) : 0;
+            document.getElementById('finalScore').textContent = AIState.score.toLocaleString();
+            document.getElementById('finalAccuracy').textContent = accuracy + '%';
+            document.getElementById('finalStreak').textContent = AIState.maxStreak;
+            document.getElementById('finalHints').textContent = AIState.hintUsed;
+
+            let levelName = '入门', levelColor = '#888';
+            if (accuracy >= 90) { levelName = '传说'; levelColor = '#ffd700'; }
+            else if (accuracy >= 75) { levelName = '大师'; levelColor = '#ff6b6b'; }
+            else if (accuracy >= 60) { levelName = '专家'; levelColor = '#667eea'; }
+            else if (accuracy >= 40) { levelName = '进阶'; levelColor = '#43e97b'; }
+            const levelEl = document.getElementById('finalLevel');
+            levelEl.textContent = levelName;
+            levelEl.style.background = 'none';
+            levelEl.style.webkitBackgroundClip = 'initial';
+            levelEl.style.webkitTextFillColor = levelColor;
+            levelEl.style.color = levelColor;
+
+            // 基于诊断维度的精准点评
+            const dimScores = AIState.dimScores;
+            let comment = '', emoji = '🎉', title = '六关通关！';
+
+            // 找出训练中的薄弱维度（基于诊断结果和训练表现综合判断）
+            const weakDims = [];
+            const strongDims = [];
+            for (let i = 1; i <= 5; i++) {
+                const s = dimScores[i] || 0;
+                if (s < 50) weakDims.push(i);
+                else if (s >= 80) strongDims.push(i);
+            }
+
+            if (accuracy >= 90 && weakDims.length === 0) {
+                comment = `太出色了！你在诊断中五维表现均衡且优秀，训练中更是达到了 <strong>${accuracy}%</strong> 的正确率。你完全掌握了冒泡排序的核心逻辑——相邻比较、逆序交换、最大数沉底，以及 swapped 优化的精髓。建议下一步挑战<strong>快速排序</strong>、<strong>归并排序</strong>等进阶算法，继续拓展你的算法武器库！`;
+                emoji = '🏆'; title = '六关完美通关！';
+            } else if (accuracy >= 70) {
+                comment = `表现良好！六关已全部完成，正确率达到 <strong>${accuracy}%</strong>。`;
+                if (weakDims.length > 0) {
+                    const weakNames = weakDims.map(id => getDimensionName(id).split('/')[0]).join('、');
+                    comment += ` 但你在诊断中显示的薄弱维度（<strong>${weakNames}</strong>）仍需加强。建议通过「重新诊断」功能针对性复习，或再次挑战以巩固。`;
+                } else {
+                    comment += ` 你在相邻元素的比较与交换判断上已有不错的基础。建议通过<strong>再次挑战</strong>来巩固指针移动逻辑，争取达到零失误的「传说」评级。`;
+                }
+                emoji = '👍'; title = '六关通关！';
+            } else if (accuracy >= 50) {
+                comment = `已完成六关挑战！正确率为 <strong>${accuracy}%</strong>。冒泡排序的核心思想——「相邻比较、逆序交换、逐轮缩小范围」——你已经有了初步感知。`;
+                if (weakDims.length > 0) {
+                    const weakNames = weakDims.map(id => getDimensionName(id).split('/')[0]).join('、');
+                    comment += ` 针对你的薄弱维度（<strong>${weakNames}</strong>），建议先回顾教材中的冒泡排序图解，再通过本模拟器的「提示」功能逐步引导。`;
+                }
+                emoji = '💪'; title = '挑战完成！';
+            } else {
+                comment = `已完成六关挑战！算法学习需要循序渐进，不要气馁。你的正确率为 <strong>${accuracy}%</strong>，说明基础概念仍需巩固。`;
+                if (weakDims.length > 0) {
+                    const weakNames = weakDims.map(id => getDimensionName(id).split('/')[0]).join('、');
+                    comment += ` 你的薄弱环节主要集中在<strong>${weakNames}</strong>。建议重新进行 AI 诊断，系统会为你匹配更友好的入门难度和详细引导。`;
+                }
+                emoji = '🌱'; title = '继续加油！';
+            }
+
+            document.getElementById('reportEmoji').textContent = emoji;
+            document.getElementById('reportTitle').textContent = title;
+            document.getElementById('finalAiMessage').innerHTML = `<strong>🎯 综合点评：</strong><br>${comment}`;
+
+            // 能力雷达图（基于诊断维度 + 训练表现）
+            const r1 = dimScores[1] || 0; // 排序逻辑（诊断）
+            const r2 = Math.min(100, (dimScores[1] || 0) * 0.5 + (AIState.maxStreak > 3 ? 50 : 30)); // 指针操作
+            const r3 = Math.min(100, (dimScores[5] || 0) * 0.6 + accuracy * 0.4); // 交换判断
+            const r4 = dimScores[4] || 0; // 优化意识
+            const r5 = Math.min(100, Math.round((AIState.rounds / 6) * 100) + (accuracy > 60 ? 15 : 0)); // 熟练度
+
+            setTimeout(() => {
+                document.getElementById('radar1').style.width = r1 + '%'; document.getElementById('radarVal1').textContent = r1 + '%';
+                document.getElementById('radar2').style.width = r2 + '%'; document.getElementById('radarVal2').textContent = r2 + '%';
+                document.getElementById('radar3').style.width = r3 + '%'; document.getElementById('radarVal3').textContent = r3 + '%';
+                document.getElementById('radar4').style.width = r4 + '%'; document.getElementById('radarVal4').textContent = r4 + '%';
+                document.getElementById('radar5').style.width = r5 + '%'; document.getElementById('radarVal5').textContent = r5 + '%';
+            }, 300);
+
+            // 徽章解锁逻辑
+            const badges = [];
+            document.getElementById('badge1').classList.add('unlocked');
+            badges.push('完成训练');
+            if (accuracy >= 50) { document.getElementById('badge2').classList.add('unlocked'); badges.push('准确率过半'); }
+            if (accuracy >= 80) { document.getElementById('badge3').classList.add('unlocked'); badges.push('高准确率'); }
+            if (AIState.maxStreak >= 5) { document.getElementById('badge4').classList.add('unlocked'); badges.push('连击达人'); }
+            if (accuracy >= 90 && AIState.hintUsed <= 5) { document.getElementById('badge5').classList.add('unlocked'); badges.push('完美通关'); }
+
+            // AI 标签
+            const tagsContainer = document.getElementById('aiReviewTags');
+            let tagsHtml = '';
+            if (AIState.weakPoints.length > 0) {
+                tagsHtml += `<span class="ai-review-tag">📚 薄弱：${AIState.weakPoints.join('、')}</span>`;
+            }
+            tagsHtml += `<span class="ai-review-tag">🎯 评级：${levelName}</span>`;
+            tagsHtml += `<span class="ai-review-tag">🔥 最高连击：${AIState.maxStreak}</span>`;
+            tagsHtml += `<span class="ai-review-tag">💡 提示：${AIState.hintUsed}次</span>`;
+            if (AIState.skipUsed > 0) tagsHtml += `<span class="ai-review-tag">⏭ 跳过：${AIState.skipUsed}次</span>`;
+            if (AIState.selectedFocusDim) {
+                tagsHtml += `<span class="ai-review-tag">🎯 突破：${getDimensionName(AIState.selectedFocusDim).split('/')[0]}</span>`;
+            }
+            tagsContainer.innerHTML = tagsHtml;
+
+            Confetti.explode(window.innerWidth / 2, window.innerHeight / 3, 120);
+            AudioSys.win();
+        }
+
+        function saveReport() {
+            const accuracy = AIState.totalSteps > 0 ? Math.round((AIState.correctSteps / AIState.totalSteps) * 100) : 0;
+            const dimScoreText = DIMENSIONS.map(d => `${d.name}: ${AIState.dimScores[d.id]}%`).join('\n');
+            const reportText = `【AI冒泡排序训练营 - 训练报告】
+━━━━━━━━━━━━━━━━━━━━
+🏆 总得分：${AIState.score}
+🎯 正确率：${accuracy}%
+⭐ 最终评级：${document.getElementById('finalLevel').textContent}
+🎮 完成关卡：6 / 6
+🔥 最佳连击：${AIState.maxStreak}
+💡 提示使用：${AIState.hintUsed} 次
+⏭ 跳过使用：${AIState.skipUsed} 次
+━━━━━━━━━━━━━━━━━━━━
+📊 诊断五维得分：
+${dimScoreText}
+━━━━━━━━━━━━━━━━━━━━
+🤖 AI 教练点评：
+${document.getElementById('finalAiMessage').innerText}
+━━━━━━━━━━━━━━━━━━━━
+生成时间：${new Date().toLocaleString()}`;
+
+            const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `冒泡排序训练报告_${new Date().getTime()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showFeedback('📄 报告已保存到本地', 'success');
+        }
+
+        function resetDiagnosis() {
+            AIState.level = 'beginner';
+            AIState.dimScores = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            AIState.dimAnswers = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+            AIState.weakPoints = [];
+            AIState.strongPoints = [];
+            AIState.score = 0;
+            AIState.streak = 0;
+            AIState.maxStreak = 0;
+            AIState.rounds = 0;
+            AIState.totalSteps = 0;
+            AIState.correctSteps = 0;
+            AIState.hintUsed = 0;
+            AIState.skipUsed = 0;
+            AIState.diagnosisDone = false;
+            AIState.trainingDone = false;
+            AIState.skippedQuestions = [];
+            AIState.selectedFocusDim = null;
+
+            document.getElementById('scoreValue').textContent = '0';
+            document.getElementById('streakValue').textContent = '0';
+            document.getElementById('roundValue').textContent = '1';
+
+            document.getElementById('featureShowcase').style.display = 'flex';
+            document.getElementById('quizInner').style.display = 'none';
+            document.getElementById('diagnosisResult').style.display = 'none';
+            document.getElementById('quizContainer').style.display = 'flex';
+
+            document.querySelectorAll('.dot').forEach((dot, i) => {
+                if (i > 0) dot.classList.add('locked');
+            });
+
+            document.querySelectorAll('.badge-item').forEach(b => b.classList.remove('unlocked'));
+
+            goToPage(0);
+
+            setTimeout(() => {
+                document.getElementById('quizContainer').style.flexDirection = 'column';
+                document.getElementById('quizContainer').style.justifyContent = 'center';
+            }, 50);
+        }
+
+        function restartTrain() {
+            AIState.score = 0; AIState.streak = 0; AIState.maxStreak = 0; AIState.rounds = 0;
+            AIState.totalSteps = 0; AIState.correctSteps = 0; AIState.hintUsed = 0; AIState.skipUsed = 0;
+            AIState.trainingDone = false;
+            document.getElementById('scoreValue').textContent = '0';
+            document.getElementById('streakValue').textContent = '0';
+            document.getElementById('roundValue').textContent = '1';
+            document.querySelectorAll('.dot').forEach((dot, i) => {
+                if (i > 1) dot.classList.add('locked');
+            });
+            document.querySelectorAll('.badge-item').forEach(b => b.classList.remove('unlocked'));
+            goToPage(1);
+        }
+
+        // ==================== 初始化 ====================
+        BgParticles.init();
+        Confetti.init();
+        initQuiz();
+
+        // 尝试加载历史诊断
+        (function loadSavedData() {
+            const savedDiag = Storage.loadDiagnosis();
+            if (savedDiag && savedDiag.diagnosisDone) {
+                AIState.dimScores = savedDiag.dimScores || AIState.dimScores;
+                AIState.weakPoints = savedDiag.weakPoints || [];
+                AIState.diagnosisDone = true;
+                document.querySelectorAll('.dot')[1].classList.remove('locked');
+            }
+            const savedProgress = Storage.loadProgress();
+            if (savedProgress) {
+                AIState.score = savedProgress.score || 0;
+                AIState.maxStreak = savedProgress.maxStreak || 0;
+                AIState.hintUsed = savedProgress.hintUsed || 0;
+            }
+            AIState.historyReports = Storage.loadReports() || [];
+        })();
+
+        document.addEventListener('click', () => AudioSys.ensure(), {once:true});
+        document.addEventListener('touchstart', () => AudioSys.ensure(), {once:true});
+    </script>
+</body>
+</html>
